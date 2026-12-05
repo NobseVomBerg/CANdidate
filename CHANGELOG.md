@@ -4,6 +4,25 @@ One section per project version (git tag). Each names the bootloader (BL) and
 firmware (FW) version it contains. The rules are in
 [docs/versioning.md](docs/versioning.md).
 
+## 0.4.0 — 2026-12-05
+
+BL 0.2.0, FW 0.3.0. Milestones M0 to M4.
+
+Tested with the on-board self test only (TWAI loopback, no transceiver): 33
+steps, `SELFTEST PASS`. Not tested on a real bus yet.
+
+- CANopenNode v4 port on the ESP-IDF v6.1.1 `esp_twai` driver, board profiles
+  (`d1mini32`), persistence in NVS
+- Firmware app: CiA 401 with one LED (0x6200:01 by SDO and RPDO1), device info
+  0x2000, LSS including fastscan and bit timing
+- Bootloader app in `factory`, firmware in `ota_0`; the IDF bootloader checks
+  the selected image on every start and falls back to the bootloader app
+- Program download in the bootloader: 0x1F50 by SDO block or segmented
+  transfer, 0x1F51 program control, 0x1F56 CRC-32, 0x1F57 flash status; a wrong
+  or damaged image is refused
+- Tools: `flash_all.py`, `update.py` (written, not run on a bus), `od_export.py`,
+  `serial_log.py`; EDS files for both apps in `bench/eds/`
+
 ## 0.0.1 — 2026-12-05
 
 BL 0.0.1, FW 0.0.1 (no code yet).

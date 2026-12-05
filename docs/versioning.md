@@ -34,9 +34,10 @@ Three version numbers, all `major.minor.patch`.
   to GitHub. A GitHub Release is optional and created only on request.
 - Every tag gets a section in [CHANGELOG.md](../CHANGELOG.md) that names the
   BL and FW version it contains.
-- From M4 on, a tagged state should have its two images (`candidate_bl.bin`,
-  `candidate_fw.bin`) attached to the release, so a node can be updated
-  without a toolchain.
+- From M4 on, a tagged state should have its two images attached to the
+  release, so a node can be updated without a toolchain. An image contains the
+  pins of its board, so the file name carries version and board:
+  `candidate_fw_<version>_<board>.bin`, `candidate_bl_<version>_<board>.bin`.
 
 ## Planned numbers
 
