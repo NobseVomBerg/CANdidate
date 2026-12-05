@@ -1,0 +1,285 @@
+"""Simulated CANdidate node for the host tests (python-can virtual bus, no python-canopen).
+
+Behaves as documented in docs/object-dictionary.md and docs/milestones/M4-program-download.md:
+SDO server with expedited and segmented upload, expedited download and the CiA 301 block download to 0x1F50:01
+(python-canopen's own SDO server refuses block downloads, so this one is written directly).
+"""
+
+import binascii
+import struct
+import threading
+import time
+import zlib
+
+import can
+
+NODE_ID = 0x10
+PRODUCT_FW = 0x43440001
+PRODUCT_BL = 0x43440002
+VERSION_FW = "0.4.0"
+VERSION_BL = "0.3.0"
+SWITCH_DELAY_S = 0.1  # 100 ms between the answer to 0x1F51 and the boot-up
+BLKSIZE = 127
+
+ABORT_NO_OBJECT = 0x06020000
+ABORT_GENERAL = 0x08000020
+ABORT_CRC = 0x05040004
+ABORT_BAD_VALUE = 0x06090030
+ABORT_COMMAND = 0x05040001
+
+
+class FakeNode:
+    def __init__(self, channel, state="fw", node_id=NODE_ID, refuse_image=False, wrong_crc=False, no_bootup=False):
+        assert state in ("fw", "bl")
+        self.channel = channel
+        self.state = state
+        self.node_id = node_id
+        self.refuse_image = refuse_image
+        self.wrong_crc = wrong_crc
+        self.no_bootup = no_bootup
+        # recorded for the tests
+        self.received = b""  # bytes of the last good block download
+        self.writes_1f51 = []  # every value written to 0x1F51:01
+        self.states = [state]  # states over time, e.g. ["fw", "bl", "fw"]
+        self.bootups = 0
+        # program state of the BL
+        self.valid = False
+        self.crc = 0
+        self.flash_status = 0x02
+        self.error = None  # exception in the thread, if any
+        self._bus = None
+        self._thread = None
+        self._stop = threading.Event()
+        self._switch = None  # (time, new state, send boot-up)
+        self._block = None  # running block download
+
+    # --- lifecycle -------------------------------------------------------------------------------------------------
+    def start(self):
+        self._bus = can.Bus(interface="virtual", channel=self.channel, receive_own_messages=False)
+        self._thread = threading.Thread(target=self._run, name="fake-node", daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=5)
+            assert not self._thread.is_alive(), "fake node thread did not stop"
+        if self._bus is not None:
+            self._bus.shutdown()
+            self._bus = None
+
+    def __enter__(self):
+        return self.start()
+
+    def __exit__(self, *exc):
+        self.stop()
+
+    # --- helpers ---------------------------------------------------------------------------------------------------
+    def _send(self, cob_id, data):
+        self._bus.send(can.Message(arbitration_id=cob_id, data=bytes(data).ljust(8, b"\0")[:8], is_extended_id=False))
+
+    def _tx(self, data):
+        self._send(0x580 + self.node_id, data)
+
+    def _abort(self, index, sub, code):
+        self._tx(b"\x80" + struct.pack("<HBI", index, sub, code))
+
+    def _set_state(self, new_state, bootup):
+        self.state = new_state
+        self.states.append(new_state)
+        if bootup and not self.no_bootup:
+            self._send(0x700 + self.node_id, b"\x00")
+            self.bootups += 1
+
+    @property
+    def _product(self):
+        return PRODUCT_FW if self.state == "fw" else PRODUCT_BL
+
+    def _version(self):
+        return (VERSION_FW if self.state == "fw" else VERSION_BL).encode("ascii")
+
+    def _value(self, index, sub):
+        """Bytes of a readable object, None if it does not exist."""
+        fw = self.state == "fw"
+        if (index, sub) == (0x1018, 2):
+            return struct.pack("<I", self._product)
+        if (index, sub) == (0x1F51, 1):
+            return bytes([1 if fw else 0])
+        if (index, sub) == (0x1F56, 1):
+            crc = self.crc ^ 0xFFFFFFFF if self.wrong_crc else self.crc
+            return struct.pack("<I", crc)
+        if (index, sub) == (0x1F57, 1) and not fw:
+            return bytes([self.flash_status])
+        if (index, sub) == (0x100A, 0):
+            return self._version()
+        return None
+
+    # --- thread ----------------------------------------------------------------------------------------------------
+    def _run(self):
+        self._upload = None  # segmented upload in progress: [data, offset, toggle]
+        try:
+            while not self._stop.is_set():
+                if self._switch is not None and time.monotonic() >= self._switch[0]:
+                    _, new_state, bootup = self._switch
+                    self._switch = None
+                    self._set_state(new_state, bootup)
+                msg = self._bus.recv(timeout=0.01)
+                if msg is None or msg.is_remote_frame:
+                    continue
+                if msg.arbitration_id == 0x600 + self.node_id:
+                    self._on_sdo(bytes(msg.data))
+        except Exception as e:  # noqa: BLE001 - reported to the test through .error
+            self.error = e
+
+    def _on_sdo(self, d):
+        if self._block is not None and self._block["phase"] == "data":
+            self._on_block_segment(d)
+            return
+        cmd = d[0] >> 5
+        if self._block is not None and self._block["phase"] == "end":
+            if d[0] & 0xC3 == 0xC1:
+                self._on_block_end(d)
+                return
+            self._block = None
+        if cmd == 1:  # initiate download (expedited only is used here)
+            self._on_download_initiate(d)
+        elif cmd == 6:  # block download initiate
+            if d[0] & 0x01:
+                self._abort(0, 0, ABORT_COMMAND)
+            else:
+                self._on_block_initiate(d)
+        elif cmd == 2:  # initiate upload
+            index, sub = struct.unpack_from("<HB", d, 1)
+            self._on_upload_initiate(index, sub)
+        elif cmd == 3:  # upload segment
+            self._on_upload_segment(d)
+        elif cmd == 4:  # client abort
+            self._upload = None
+            self._block = None
+        else:
+            self._abort(0, 0, ABORT_COMMAND)
+
+    # --- upload ----------------------------------------------------------------------------------------------------
+    def _on_upload_initiate(self, index, sub):
+        value = self._value(index, sub)
+        if value is None:
+            self._abort(index, sub, ABORT_NO_OBJECT)
+            return
+        if len(value) <= 4:
+            self._tx(bytes([0x43 | ((4 - len(value)) << 2)]) + struct.pack("<HB", index, sub) + value)
+        else:
+            self._upload = [value, 0, 0, index, sub]
+            self._tx(bytes([0x41]) + struct.pack("<HBI", index, sub, len(value)))
+
+    def _on_upload_segment(self, d):
+        if self._upload is None:
+            self._abort(0, 0, ABORT_COMMAND)
+            return
+        value, offset, toggle, index, sub = self._upload
+        if ((d[0] >> 4) & 1) != toggle:
+            self._upload = None
+            self._abort(index, sub, 0x05030000)
+            return
+        chunk = value[offset : offset + 7]
+        offset += len(chunk)
+        last = offset >= len(value)
+        self._tx(bytes([(toggle << 4) | ((7 - len(chunk)) << 1) | int(last)]) + chunk)
+        self._upload = None if last else [value, offset, toggle ^ 1, index, sub]
+
+    # --- expedited download ----------------------------------------------------------------------------------------
+    def _on_download_initiate(self, d):
+        index, sub = struct.unpack_from("<HB", d, 1)
+        if not (d[0] & 0x02):
+            self._abort(index, sub, ABORT_COMMAND)  # only expedited is needed
+            return
+        n = (4 - ((d[0] >> 2) & 3)) if d[0] & 0x01 else 4
+        value = d[4 : 4 + n]
+        if (index, sub) != (0x1F51, 1):
+            self._abort(index, sub, ABORT_NO_OBJECT)
+            return
+        v = value[0] if value else 0
+        self.writes_1f51.append(v)
+        if self.state == "fw":
+            if v != 0:
+                self._abort(index, sub, ABORT_BAD_VALUE)
+                return
+            self._tx(b"\x60" + struct.pack("<HB", index, sub))
+            self._switch = (time.monotonic() + SWITCH_DELAY_S, "bl", True)
+        else:
+            if v == 1:
+                if not self.valid:
+                    self._abort(index, sub, ABORT_GENERAL)
+                    return
+                self._tx(b"\x60" + struct.pack("<HB", index, sub))
+                self._switch = (time.monotonic() + SWITCH_DELAY_S, "fw", True)
+            elif v == 0:
+                self._tx(b"\x60" + struct.pack("<HB", index, sub))
+            else:
+                self._abort(index, sub, ABORT_BAD_VALUE)
+
+    # --- block download (CiA 301) ----------------------------------------------------------------------------------
+    def _on_block_initiate(self, d):
+        index, sub = struct.unpack_from("<HB", d, 1)
+        if (index, sub) != (0x1F50, 1) or self.state != "bl":
+            self._abort(index, sub, ABORT_NO_OBJECT)
+            return
+        size = struct.unpack_from("<I", d, 4)[0] if d[0] & 0x02 else None
+        self.valid = False
+        self.crc = 0
+        self.flash_status = 0x02
+        self._block = {
+            "phase": "data",
+            "data": bytearray(),
+            "index": index,
+            "sub": sub,
+            "size": size,
+            "crc_supported": bool(d[0] & 0x04),
+            "expect": 1,
+            "ackseq": 0,
+            "subblocks": 0,
+        }
+        self._tx(bytes([0xA4]) + struct.pack("<HBB", index, sub, BLKSIZE))
+
+    def _on_block_segment(self, d):
+        b = self._block
+        seq = d[0] & 0x7F
+        last = bool(d[0] & 0x80)
+        if seq == b["expect"]:
+            b["data"] += d[1:8]
+            b["ackseq"] = seq
+            b["expect"] += 1
+            b["last_ok"] = last
+        # out of sequence: dropped, the acknowledge reports the last good sequence number
+        if last or seq == BLKSIZE:
+            if self.refuse_image:
+                self.flash_status = 0x06
+                self._abort(b["index"], b["sub"], ABORT_GENERAL)
+                self._block = None
+                return
+            b["subblocks"] += 1
+            self._tx(bytes([0xA2, b["ackseq"], BLKSIZE]))
+            b["expect"] = 1
+            b["ackseq"] = 0
+            if b.get("last_ok"):
+                b["phase"] = "end"
+
+    def _on_block_end(self, d):
+        b = self._block
+        self._block = None
+        unused = (d[0] >> 2) & 7
+        crc16 = struct.unpack_from("<H", d, 1)[0]
+        data = bytes(b["data"][: len(b["data"]) - unused])
+        if b["size"] is not None and b["size"] != len(data):
+            self._abort(b["index"], b["sub"], ABORT_GENERAL)
+            self.flash_status = 0x06
+            return
+        if b["crc_supported"] and binascii.crc_hqx(data, 0) != crc16:
+            self._abort(b["index"], b["sub"], ABORT_CRC)
+            self.flash_status = 0x06
+            return
+        self.received = data
+        self.valid = True
+        self.crc = zlib.crc32(data) & 0xFFFFFFFF
+        self.flash_status = 0x00
+        self._tx(b"\xA1" + b"\0" * 7)

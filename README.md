@@ -1,6 +1,7 @@
 # CANdidate
 
 [![Build](https://github.com/NobseVomBerg/CANdidate/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/NobseVomBerg/CANdidate/actions/workflows/build.yml)
+[![Tests](https://github.com/NobseVomBerg/CANdidate/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/NobseVomBerg/CANdidate/actions/workflows/tests.yml)
 [![Release](https://img.shields.io/github/v/release/NobseVomBerg/CANdidate)](https://github.com/NobseVomBerg/CANdidate/releases/latest)
 [![ESP-IDF](https://img.shields.io/badge/ESP--IDF-v6.1.1-red.svg)](https://github.com/espressif/esp-idf/releases/tag/v6.1.1)
 [![Platform](https://img.shields.io/badge/Platform-ESP32-blue.svg)](docs/hardware.md)

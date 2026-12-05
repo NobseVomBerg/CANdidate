@@ -66,8 +66,9 @@ The four sub-objects and their effect are in
 
 `.github/workflows/build.yml`: container `espressif/idf:v6.1.1`; builds BL and
 FW for every board profile in `boards/` (not `selftest.defaults`) and uploads
-the images as `candidate_<app>_<version>_<board>.bin`. There are no host tests
-yet.
+the images as `candidate_<app>_<version>_<board>.bin`.
+`.github/workflows/tests.yml` runs the host tests
+([testing.md](../testing.md)).
 
 ## Open blocks
 

@@ -1,7 +1,6 @@
 """Reference update of a CANdidate node over CAN (CiA 302-3 program download, docs/milestones/M4-program-download.md).
 
-NOT RUN YET: written against the python-canopen and python-can API without having them installed or a bus to test on
-(M4 had no transceiver). The first run on a real bus is the open acceptance item of M4.
+Tested against a simulated node (tests/test_update.py), but not yet on a real bus.
 
 Usage:
     python tools/update.py --interface ixxat --channel 0 --bitrate 500 --node 0x10 firmware/build/candidate_fw.bin
@@ -100,7 +99,7 @@ def main() -> int:
     except canopen.SdoAbortedError as e:
         print(f"SDO abort: {e}", file=sys.stderr)
         return 1
-    except (canopen.SdoCommunicationError, TimeoutError) as e:
+    except (canopen.SdoCommunicationError, canopen.nmt.NmtError, TimeoutError) as e:
         print(f"no answer from the node: {e}", file=sys.stderr)
         return 1
     finally:

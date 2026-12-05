@@ -1,0 +1,25 @@
+# Host tests (docs/testing.md): the tools and the facts that live in more than one file.
+# No ESP-IDF, no board, no bus. The runner has a C compiler, so the version test runs here.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install test requirements
+        run: python -m pip install -r tests/requirements.txt
+
+      - name: Run host tests
+        run: python -m pytest tests -v -rs

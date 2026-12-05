@@ -5,7 +5,7 @@
 | Level | What | How | From |
 |---|---|---|---|
 | Build check | both apps compile for every board profile | `idf.py -D BOARD=<name> build` in `bootloader_app/` and `firmware/` | M1 |
-| Host tests | hardware-free logic in `candidate_common` (persistence schema, version coding, image header check) | IDF host target (`linux`) or Unity; decide in M1 | M1 |
+| Host tests | the tools and facts that live in more than one file; no board, no bus | `python -m pytest tests`, also in CI | M6 |
 | System tests | behaviour of the real node on the bus | CANopen Bench, YAML test cases, trace + HTML report | M2 |
 
 ## System tests with CANopen Bench
@@ -28,6 +28,24 @@
 | FW ↔ BL switch, recovery | `04_bootloader.yaml` | M3 |
 | Program download, good and bad images, abort | `05_swdl.yaml` | M5 |
 | Store / restore, fault injection | `06_template.yaml` | M6 |
+
+## Host tests
+
+`python -m pytest tests` with a plain Python (`pip install -r
+tests/requirements.txt`); no ESP-IDF needed. CI: `.github/workflows/tests.yml`.
+
+| File | Covers |
+|---|---|
+| `tests/test_update.py` | `tools/update.py` against a simulated node (`tests/fake_node.py`) on python-can's virtual bus: update from the FW and from the BL, `--no-start`, refused image, wrong CRC, missing boot-up |
+| `tests/test_repo.py` | facts in more than one file: partition offsets, product codes, version format, `od_layout.h` and the EDS files against `OD.h` |
+| `tests/test_od_export.py` | the layout number of `tools/od_export.py` |
+| `tests/test_version.py` | `version_parse()`, compiled with the host C compiler (skipped where none is installed, as on the Windows development machine) |
+
+- The simulated node is written for the test, because python-canopen's own
+  SDO server refuses block downloads. It checks the update script, not the
+  node.
+- The image header check and the CRC of the BL depend on IDF structures; the
+  self test covers them (steps 26, 29, 30).
 
 ## On-board self test
 

@@ -116,4 +116,7 @@ demands a clear before the download; this BL accepts both.
   stage.
 - 0x1F51 = 2 is also new in the FW, so the FW version is 0.3.0.
 - `flash_all.py --selftest` also writes the FW image to 0x2A0000 as the
-  download source. `tools/update.py` is written but has not run (no bus).
+  download source.
+- `tools/update.py` passes the host tests against a simulated node
+  (`tests/test_update.py`); they found that a missing boot-up ended in a
+  traceback instead of exit code 1. It has not run on a real bus.

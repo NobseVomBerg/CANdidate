@@ -14,6 +14,7 @@ a task needs; `docs/architecture.md` first.
 - `boards/` — one `<name>.defaults` per board
 - `partitions.csv` — shared flash layout
 - `tools/` — `flash_all.py`, `update.py`, `nanobot-skills/`
+- `tests/` — host tests (pytest), see `docs/testing.md`
 - `bench/` — EDS, plugin, panels, system tests for CANopen Bench
 - `docs/` — architecture, hardware, OD, testing, `milestones/`, `modules/`
 - `data/` — board pictures (pinout, top/bottom view), one folder per board
@@ -35,7 +36,8 @@ python ../tools/serial_log.py <port> 30   # reset the board, print its log (no T
 python ../tools/od_export.py firmware     # after editing firmware/od/*.xdd
 python tools/flash_all.py --port <p> [--selftest] [--boot fw|bl] [--erase] [--no-build] [--fctry <file>]   # build + flash both apps
 python tools/make_fctry.py --hw-variant <n> --serial <n>   # factory data image build/fctry.bin
-python tools/update.py --interface ixxat --channel 0 --node 0x10 <image.bin>   # needs a bus; not run yet
+python tools/update.py --interface ixxat --channel 0 --node 0x10 <image.bin>   # needs a bus; tested only against a simulated node
+python -m pytest tests   # host tests: plain Python, no IDF environment, no board
 ```
 
 ## Conventions
