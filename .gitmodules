@@ -1,0 +1,4 @@
+[submodule "components/CANopenNode"]
+	path = components/CANopenNode
+	url = https://github.com/NobseVomBerg/CANopenNode
+	branch = fix-tx-overflow-latch

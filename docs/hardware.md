@@ -35,7 +35,10 @@ the Kconfig symbols below through `components/candidate_common/board.h`.
 
 | Profile | Board | Module | HW variant | Flash |
 |---|---|---|---|---|
-| `d1mini32` | ESP32 mini board in D1-mini form factor (diymore) | ESP-WROOM-32 | 1 | 4 MB (verify in M0) |
+| `d1mini32` | ESP32 mini board in D1-mini form factor (diymore) | ESP-WROOM-32 | 1 | 4 MB |
+
+Measured on one `d1mini32` board with esptool: chip ESP32-D0WD-V3 revision
+v3.1, 40 MHz crystal, 4 MB flash, USB bridge CH9102.
 
 ### `d1mini32`
 
@@ -43,7 +46,7 @@ the Kconfig symbols below through `components/candidate_common/board.h`.
 |---|---|---|---|
 | CAN TX | 17 | IO17 (D3) | always usable on this board |
 | CAN RX | 16 | IO16 (D4) | always usable on this board |
-| LED | 2 | IO2 (LED0) | on-board, polarity: verify in M0 |
+| LED | 2 | IO2 (LED0) | on-board, polarity: verify in M1 (needs a look at the board) |
 | Recovery | 27 | IO27 | jumper to GND, internal pull-up |
 
 - GPIO16/17 are taken by PSRAM on WROVER modules: such a board needs other

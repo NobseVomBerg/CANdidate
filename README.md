@@ -29,3 +29,8 @@ als Testgerät für die CANopen Bench und als Vorlage für eigene Geräte.
 
 Start at [docs/README.md](docs/README.md): architecture, hardware, object
 dictionaries, testing and one file per milestone.
+
+## License
+
+[MIT](LICENSE). CANopenNode (`components/CANopenNode`, a git submodule) is
+licensed separately under Apache 2.0.

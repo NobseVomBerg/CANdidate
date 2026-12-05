@@ -13,8 +13,8 @@ that tests them.
 
 - The CANopen bootloader is an ordinary ESP-IDF app. The IDF bootloader is too
   small for a CANopen stack (limit 0x8000 bytes at the default table offset).
-- Base: ESP-IDF v6.1.x with the `esp_twai` driver API. Pin the exact version in
-  M0.
+- Base: ESP-IDF **v6.1.1** with the `esp_twai` driver API (component
+  `esp_driver_twai`, headers `esp_twai.h` and `esp_twai_onchip.h`).
 - CANopenNode v4 is a git submodule of the fork
   `github.com/NobseVomBerg/CANopenNode`, branch `fix-tx-overflow-latch`
   (master plus one fix, reported upstream). Changes go into the fork as
@@ -37,7 +37,7 @@ stays in the BL.
 - Optional later (M6): app rollback, so that a FW that boots but never becomes
   operational is replaced by the BL. **Verify** that it works with one OTA slot.
 
-## 3. Flash layout (4 MB assumed, verify in M0)
+## 3. Flash layout (4 MB flash)
 
 ```
 # Name    Type  SubType  Offset    Size
@@ -80,6 +80,13 @@ in BL and FW).
   dispatches to CANopenNode. Reason: `CONFIG_TWAI_ISR_CACHE_SAFE` keeps
   reception alive during flash writes, and then callback code and data must be
   in internal RAM.
+- Driver calls (checked against the v6.1.1 headers): `twai_new_node_onchip`,
+  `twai_node_register_event_callbacks` (`on_rx_done`, `on_state_change`,
+  `on_error`, `on_tx_done`), `twai_node_receive_from_isr` (only inside
+  `on_rx_done`), `twai_node_transmit`, `twai_node_recover`,
+  `twai_node_reconfig_timing`.
+- `twai_node_transmit` queues the frame by pointer: frame and data must stay
+  valid until `on_tx_done`. **Verify in M1.**
 - Tasks: mainline (`CO_process`, 1 ms tick source), realtime 1 ms
   (SYNC/RPDO/TPDO), RX dispatch.
 - Bus-off: automatic recovery, reported through the emergency object.

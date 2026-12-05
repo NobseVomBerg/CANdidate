@@ -18,9 +18,15 @@ a task needs; `docs/architecture.md` first.
 - `docs/` — architecture, hardware, OD, testing, `milestones/`, `modules/`
 - `data/` — board pictures (pinout, top/bottom view), one folder per board
 
-## Commands (valid from M1; fix the IDF version here in M0)
+## Commands (ESP-IDF v6.1.1; app builds valid from M1)
+
+Activate the IDF environment first in every new shell (Windows, EIM install):
+`. C:\Espressif\tools\Microsoft.v6.1.1.PowerShell_profile.ps1 | Out-Null`
 
 ```
+idf.py -C tools/twai_smoke build     # M0 only, deleted after M1
+idf.py -C <app> -p <port> flash
+python tools/serial_log.py <port> 8  # reset the board, print its log (no TTY needed)
 idf.py -C firmware -D BOARD=d1mini32 build
 idf.py -C bootloader_app -D BOARD=d1mini32 build
 python tools/flash_all.py            # from M3

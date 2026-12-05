@@ -23,7 +23,7 @@ recreated from them: read only what the task needs.
 
 | | Content | Status |
 |---|---|---|
-| [M0](milestones/M0-toolchain-hardware.md) | Toolchain, hardware check, raw CAN frames | open |
+| [M0](milestones/M0-toolchain-hardware.md) | Toolchain, hardware check, raw CAN frames | in progress |
 | [M1](milestones/M1-can-port.md) | CANopenNode port, board profiles, persistence | open |
 | [M2](milestones/M2-firmware-od.md) | FW object dictionary, LED, PDO, LSS, EDS in the Bench | open |
 | [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | open |
