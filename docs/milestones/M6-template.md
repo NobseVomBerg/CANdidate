@@ -96,7 +96,7 @@ yet.
 - [x] Self test: all 40 steps ok.
 - [x] Factory data: an image from `make_fctry.py` changes 0x2000:01 and
       0x1018:04 (seen in the start log).
-- [ ] CI run on GitHub is green (after the push).
+- [x] CI run on GitHub is green.
 
 Deferred until a transceiver is wired: bus-off on a real bus, the system tests
 in `bench/tests/06_template.yaml`.
@@ -112,4 +112,4 @@ in `bench/tests/06_template.yaml`.
   inside the SDO write (measured in M1: no frame is lost during NVS writes).
 - Factory data on the board: variant 7 and serial 0xC0FFEE01 from the image,
   variant 1 and the MAC serial again after `--erase`.
-- CI: the workflow is written; it runs for the first time with the push.
+- CI: the first run on GitHub was green and uploaded both images.
