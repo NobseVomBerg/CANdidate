@@ -23,12 +23,15 @@ a task needs; `docs/architecture.md` first.
 Activate the IDF environment first in every new shell (Windows, EIM install):
 `. C:\Espressif\tools\Microsoft.v6.1.1.PowerShell_profile.ps1 | Out-Null`
 
+Run `idf.py` inside the app folder (`firmware/`, later `bootloader_app/`):
+
 ```
-idf.py -C tools/twai_smoke build     # M0 only, deleted after M1
-idf.py -C <app> -p <port> flash
-python tools/serial_log.py <port> 8  # reset the board, print its log (no TTY needed)
-idf.py -C firmware -D BOARD=d1mini32 build
-idf.py -C bootloader_app -D BOARD=d1mini32 build
+idf.py -D BOARD=d1mini32 build
+idf.py -p <port> flash
+# self test without transceiver (own build folder and sdkconfig):
+idf.py -B build_selftest -D SDKCONFIG=build_selftest/sdkconfig -D CANDIDATE_SELFTEST=1 build
+idf.py -B build_selftest -D SDKCONFIG=build_selftest/sdkconfig -p <port> flash
+python ../tools/serial_log.py <port> 30   # reset the board, print its log (no TTY needed)
 python tools/flash_all.py            # from M3
 python tools/update.py <image.bin>   # from M4
 ```

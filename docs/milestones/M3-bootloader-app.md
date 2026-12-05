@@ -49,5 +49,7 @@ the 0x1F51 / 0x1F57 tables in [object-dictionary.md](../object-dictionary.md).
 - The IDF bootloader verifies the SHA-256 on every start and falls back to
   `factory` (architecture.md §2). If not: stop and decide anew.
 - One OTA slot next to `factory` is enough for the `esp_ota_*` API.
+- The IDF bootloader still fits with `CONFIG_BOOTLOADER_FACTORY_RESET`: it is
+  0x6530 of 0x7000 bytes without it (M1). If not, reduce its log level.
 - Measure the time from reset to boot-up message for BL and FW and note it in
   architecture.md §2.

@@ -1,51 +1,78 @@
 # M1 – CANopenNode port, board profiles, persistence
 
 **Goal:** a minimal FW app runs CANopenNode on `esp_twai`. Pins come from the
-board profile, node-ID and bitrate from NVS.
+board profile, node-ID and bitrate from NVS. Without a transceiver the node
+proves itself in an on-board self test.
 
 **Needs:** M0. Read [architecture.md](../architecture.md) §4, §5, §8 and
-[hardware.md](../hardware.md).
+[hardware.md](../hardware.md). Details of the port: [M1-port-design.md](M1-port-design.md).
 
 ## Files
 
 | Path | Content |
 |---|---|
-| `components/candidate_common/Kconfig` | board symbols from hardware.md |
-| `components/candidate_common/board.h` | accessors for pins and features |
-| `components/candidate_common/persist.c/.h` | NVS access, keys and defaults from architecture.md §4, schema check |
-| `components/candidate_common/version.c/.h` | revision coding, versions from `esp_app_desc_t` of both partitions |
-| `components/co_port_esp32/CO_driver_target.h` | CANopenNode target types, locks, `CO_CONFIG_*` (SDO block, LSS slave) |
-| `components/co_port_esp32/CO_driver_esp32.c` | `CO_CANmodule_init`, `CO_CANsend`, RX queue, bus-off recovery, `CO_CANmodule_process` |
-| `components/co_port_esp32/co_app.c/.h` | start-up sequence and tasks shared by BL and FW (mainline, 1 ms, RX dispatch) |
-| `boards/d1mini32.defaults` | first board profile |
-| `firmware/` | IDF project: `CMakeLists.txt` (BOARD handling), `sdkconfig.defaults`, `main/main.c`, `od/` with a minimal OD |
+| `cmake/candidate.cmake` | shared by both apps: `BOARD` (default `d1mini32`), `SDKCONFIG_DEFAULTS` = app defaults + `boards/<BOARD>.defaults` (+ `boards/selftest.defaults` with `-D CANDIDATE_SELFTEST=1`), `EXTRA_COMPONENT_DIRS`, `CANDIDATE_OD_DIR` = `<app>/od` |
+| `boards/d1mini32.defaults` | pins and features from hardware.md, 4 MB flash |
+| `boards/selftest.defaults` | `CONFIG_CANDIDATE_CAN_SELF_TEST=y` |
+| `components/candidate_common/` | `Kconfig` (symbols from hardware.md + `CANDIDATE_CAN_SELF_TEST`), `board.h`, `persist.c/.h`, `version.c/.h` |
+| `components/co_port_esp32/` | `CMakeLists.txt` (builds the CANopenNode sources and `${CANDIDATE_OD_DIR}/OD.c`), `CO_driver_target.h`, `CO_driver_esp32.c`, `co_app.c/.h`, `co_selftest.c` |
+| `firmware/` | `CMakeLists.txt`, `sdkconfig.defaults`, `main/main.c`, `od/` |
+| `firmware/od/` | copy of CANopenNode `example/OD.c`, `OD.h`, and `DS301_profile.xpd` as `candidate_fw.xdd` (replaced by the real OD in M2) |
 
 ## Steps
 
-1. `candidate_common`: Kconfig, `board.h`, `persist`, `version`. No CAN yet.
-2. Driver: start from CANopenNode `example/CO_driver_blank.c`; the
-   `espressif/canopennode` component is a reference for the TWAI calls only.
-   Implement the TX-overflow handling as in the fork's fix.
-3. `co_app`: `CO_new` → `CO_CANinit` → `CO_LSSinit` → `CO_CANopenInit` →
-   `CO_CANopenInitPDO` → tasks. NMT reset communication re-runs the sequence,
-   reset node restarts the chip.
-4. Minimal OD in CANopenEditor: 0x1000, 0x1001, 0x1017, 0x1018, 0x1200.
-5. `firmware/` uses the default single-app partition table until M3.
-6. Decide the host-test setup (see [testing.md](../testing.md)) and add tests
-   for `persist` defaults and the revision coding.
-7. Delete `tools/twai_smoke`.
+1. `cmake/candidate.cmake`, board files, `candidate_common` (API in the
+   design file). Build an empty `firmware` app.
+2. Driver and `co_app` as in the design file. Start from CANopenNode
+   `example/CO_driver_blank.c`, `CO_driver_target.h` and `main_blank.c`.
+3. `firmware/main/main.c`: `persist_init`, LED init, `co_app_start`. The LED
+   flashes 100 ms on per second (shows the polarity; replaced in M2).
+4. `co_selftest.c` and the self-test build.
+5. Build both variants, flash the self-test build, read the log with
+   `tools/serial_log.py`.
+6. Delete `tools/twai_smoke` (the FW replaces it for the deferred bus test).
+
+## Commands
+
+Run in `firmware/` with the IDF environment active:
+
+```
+idf.py -D BOARD=d1mini32 build
+idf.py -B build_selftest -D SDKCONFIG=build_selftest/sdkconfig -D CANDIDATE_SELFTEST=1 build
+idf.py -B build_selftest -D SDKCONFIG=build_selftest/sdkconfig -p <port> flash
+python ../tools/serial_log.py <port> 30
+```
 
 ## Acceptance
 
-- [ ] Boot-up message 0x710 and heartbeat every 1000 ms in the Bench trace.
-- [ ] SDO read of 0x1018:01..04 returns the values from
-      [object-dictionary.md](../object-dictionary.md).
-- [ ] Changing `node_id` / `bitrate` in NVS takes effect after a reset.
-- [ ] Short CANH–CANL briefly: the node recovers from bus-off by itself.
-- [ ] `idf.py -D BOARD=d1mini32 build` passes without warnings from own code.
-- [ ] No GPIO number outside `boards/`.
+Self test (no transceiver), each a line in the log, then `SELFTEST PASS`:
 
-## Unverified → check here
+- [x] Boot-up message 0x700 + node-ID, heartbeat at the period of 0x1017.
+- [x] SDO read 0x1000:00 and 0x1018:01..04; serial and revision match
+      persistence and `version.txt`.
+- [x] SDO write 0x1017 changes the heartbeat period; read of a missing object
+      is aborted with 0x06020000.
+- [x] NMT reset communication → new boot-up message.
+- [x] 200 frames sent while NVS is written in a loop: all 200 received.
+- [x] `node_id` 0x11 and `bitrate` 250 in NVS → after restart boot-up on
+      0x711; values restored afterwards.
 
-- Reception stays alive during a flash write with
-  `CONFIG_TWAI_ISR_CACHE_SAFE` (write NVS in a loop while the Bench sends).
+Build:
+
+- [x] Normal and self-test build pass without warnings from own code.
+- [x] No GPIO number outside `boards/`.
+
+Deferred until a transceiver is wired (normal build):
+
+- [ ] Boot-up and heartbeat in the Bench trace, SDO read of 0x1018 from the
+      Bench, no error frames.
+- [ ] Short CANH–CANL briefly: the node recovers from bus-off by itself
+      (the bus-off event goes through the RX queue; watch for a lost event).
+- [ ] LED polarity seen on the board.
+
+## Decisions taken here
+
+- Host tests start in M4 (image header check). Until then the on-board self
+  test covers the hardware-free logic as well.
+- The M1 OD is CANopenNode's example OD. Heartbeat time 0 in it is replaced
+  by 1000 ms at start until the real OD exists.

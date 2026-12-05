@@ -3,7 +3,7 @@
 Usage: python tools/serial_log.py <port> [seconds]
 
 For checks without `idf.py monitor`, which needs an interactive terminal.
-Needs pyserial (part of the ESP-IDF Python environment).
+Needs pyserial: run it in the activated ESP-IDF environment, whose Python has it.
 """
 
 import sys
@@ -27,8 +27,9 @@ def main() -> int:
         while time.monotonic() < end:
             data = ser.read(4096)
             if data:
-                sys.stdout.write(data.decode("utf-8", errors="replace"))
-                sys.stdout.flush()
+                # Raw bytes: the boot ROM prints non-UTF-8 bytes that a console codec may reject.
+                sys.stdout.buffer.write(data)
+                sys.stdout.buffer.flush()
     return 0
 
 

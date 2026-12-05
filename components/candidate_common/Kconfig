@@ -1,0 +1,39 @@
+menu "CANdidate board"
+
+    config CANDIDATE_PIN_CAN_TX
+        int "CAN TX GPIO (to transceiver TXD)"
+        default -1
+        help
+            Set by the board profile in boards/. Must not be -1.
+
+    config CANDIDATE_PIN_CAN_RX
+        int "CAN RX GPIO (from transceiver RXD)"
+        default -1
+        help
+            Set by the board profile in boards/. Must not be -1.
+
+    config CANDIDATE_PIN_LED
+        int "Status LED GPIO, -1 for none"
+        default -1
+
+    config CANDIDATE_LED_ACTIVE_LOW
+        bool "Status LED is on when the pin is low"
+        default n
+
+    config CANDIDATE_PIN_RECOVERY
+        int "Recovery jumper GPIO (to GND), -1 for none"
+        default -1
+
+    config CANDIDATE_HW_VARIANT
+        int "Default for hw_variant"
+        default 0
+        range 0 65535
+
+    config CANDIDATE_CAN_SELF_TEST
+        bool "On-board CAN self test (no transceiver)"
+        default n
+        help
+            Controller in self-test and loopback mode, RX taken from the TX
+            pin, test task runs at start. Set by boards/selftest.defaults.
+
+endmenu

@@ -11,7 +11,7 @@ facts the later milestones assume are measured.
 |---|---|
 | `.gitignore` | `build/`, `sdkconfig`, `sdkconfig.old`, `managed_components/`, `dependencies.lock`, `__pycache__/` |
 | `.gitmodules`, `components/CANopenNode` | submodule (see step 2) |
-| `tools/twai_smoke/` | throw-away IDF app: sends one frame per second, echoes received frames with ID + 1 |
+| `tools/twai_smoke/` | throw-away IDF app: sends one frame per second, echoes received frames with ID + 1 (deleted after M1, see git history) |
 
 ## Steps
 
@@ -40,10 +40,8 @@ driver calls and bit timing setup, not the bus.
 - [x] Flash size, chip revision and IDF version are recorded. The LED polarity
       moved to M1 (first code that drives the LED).
 
-Deferred until a transceiver is wired (run with `SELF_TEST 0`):
-
-- [ ] The Bench trace shows the periodic frame without error frames.
-- [ ] A frame sent from the Bench comes back with ID + 1.
+Deferred until a transceiver is wired. `tools/twai_smoke` was deleted after M1;
+the bus check is the deferred list in [M1-can-port.md](M1-can-port.md).
 
 ## Checked here
 

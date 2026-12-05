@@ -11,7 +11,7 @@ Three version numbers, all `major.minor.patch`.
 ## App versions (BL, FW)
 
 - ESP-IDF reads `version.txt` in the project folder into the app descriptor
-  (`esp_app_desc_t.version`). **Verify in M1.** Nothing else defines a version:
+  (`esp_app_desc_t.version`; confirmed in M1). Nothing else defines a version:
   no constant in code, no value typed into an OD file.
 - From the app descriptor the node fills:
   - 0x100A (software version) as the string `major.minor.patch`

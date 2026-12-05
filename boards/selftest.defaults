@@ -1,0 +1,2 @@
+# On-board CAN self test: RX on the TX pin, no transceiver needed
+CONFIG_CANDIDATE_CAN_SELF_TEST=y
