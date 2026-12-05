@@ -7,7 +7,12 @@ ESP32 CANopen reference node for
 bootloader and a small CiA 401 firmware that is updated over CAN (CiA 302-3),
 addressed by LSS and built to be a template for own devices.
 
-**Status:** planning. No code yet; the build plan is in [docs/](docs/README.md).
+**Status:** in development (bootloader 0.1.0, firmware 0.2.0). Both apps run
+on the board and pass an on-board self test without a CAN bus: CANopen
+communication, LED by SDO and PDO, LSS, switching between firmware and
+bootloader, refusal of a damaged firmware image. Not done yet: test on a real
+bus with CANopen Bench, program download over CAN (next milestone), Bench
+plugin. Progress per milestone is in [docs/](docs/README.md).
 
 ## Kurzbeschreibung (Deutsch)
 
@@ -17,7 +22,7 @@ lässt sich über CAN aktualisieren (CiA 302-3) und startet nur mit gültiger
 Prüfsumme. Node-ID und Bitrate werden per LSS eingestellt. Das Projekt dient
 als Testgerät für die CANopen Bench und als Vorlage für eigene Geräte.
 
-## What it will do
+## What it does and will do
 
 - CANopenNode v4 on ESP-IDF with the `esp_twai` driver
 - Bootloader app and firmware app in separate partitions, image check on
