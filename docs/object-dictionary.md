@@ -16,7 +16,7 @@ Two ODs: `bootloader_app/od/candidate_bl.xdd` and `firmware/od/candidate_fw.xdd`
 |---|---|---|
 | 01 Vendor-ID | 0 | 0 |
 | 02 Product code | 0x43440002 | 0x43440001 |
-| 03 Revision | BL version (major << 16 \| minor) | FW version (same coding) |
+| 03 Revision | BL version, coded as in [versioning.md](versioning.md) | FW version, same coding |
 | 04 Serial | `serial` from persistence | same |
 
 - Vendor-ID 0 until a CiA vendor ID exists.

@@ -37,6 +37,9 @@ python tools/update.py <image.bin>   # from M4
   doc in the same commit. Docs stay around 100 lines per file.
 - Statements marked "verify in Mx" are untested. Test them in that milestone
   and remove the mark or correct the statement.
+- Versions: `firmware/version.txt` and `bootloader_app/version.txt` are the
+  only source; raise them with the change (`docs/versioning.md`). Tags and
+  `CHANGELOG.md` sections only when the owner asks.
 - A new optional feature (display, sensor, motor) is a module: own component,
   own Kconfig, own file from `docs/modules/_template.md`.
 - Commit and push only when the owner asks.

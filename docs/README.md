@@ -14,6 +14,7 @@ recreated from them: read only what the task needs.
 | [architecture.md](architecture.md) | All design decisions: boot chain, flash layout, persistence, CAN port, update flow, LSS | always first |
 | [hardware.md](hardware.md) | Boards, pin profiles, transceiver wiring | touching pins or adding a board |
 | [object-dictionary.md](object-dictionary.md) | OD of BL and FW, identity, OD tooling | touching an OD or EDS |
+| [versioning.md](versioning.md) | BL, FW and project versions, when to raise them, tags | changing a version, tagging |
 | [testing.md](testing.md) | Test levels, system tests with CANopen Bench | writing or running tests |
 | [milestones/](milestones/) | One file per milestone: goal, files, steps, acceptance | working on that milestone |
 | [modules/](modules/) | One file per optional software module (display, sensor, motor …) | adding or using a module |
