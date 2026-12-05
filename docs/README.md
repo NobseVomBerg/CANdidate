@@ -1,0 +1,48 @@
+# CANdidate documentation
+
+CANdidate is an ESP32 CANopen reference node: a bootloader app (BL) and a
+firmware app (FW) that can be updated over CAN (CiA 302-3) and tested with
+[CANopen Bench](https://github.com/NobseVomBerg/CANopen-Bench).
+
+These files are the build plan. They are written so that the project can be
+recreated from them: read only what the task needs.
+
+## Reading order
+
+| File | Content | Read when |
+|---|---|---|
+| [architecture.md](architecture.md) | All design decisions: boot chain, flash layout, persistence, CAN port, update flow, LSS | always first |
+| [hardware.md](hardware.md) | Boards, pin profiles, transceiver wiring | touching pins or adding a board |
+| [object-dictionary.md](object-dictionary.md) | OD of BL and FW, identity, OD tooling | touching an OD or EDS |
+| [testing.md](testing.md) | Test levels, system tests with CANopen Bench | writing or running tests |
+| [milestones/](milestones/) | One file per milestone: goal, files, steps, acceptance | working on that milestone |
+| [modules/](modules/) | One file per optional software module (display, sensor, motor …) | adding or using a module |
+
+## Milestones
+
+| | Content | Status |
+|---|---|---|
+| [M0](milestones/M0-toolchain-hardware.md) | Toolchain, hardware check, raw CAN frames | open |
+| [M1](milestones/M1-can-port.md) | CANopenNode port, board profiles, persistence | open |
+| [M2](milestones/M2-firmware-od.md) | FW object dictionary, LED, PDO, LSS, EDS in the Bench | open |
+| [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | open |
+| [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | open |
+| [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | open |
+| [M6](milestones/M6-template.md) | Store/restore, fault injection, CI, module template | open |
+
+Set the status to `in progress` / `done` in the same change that does the work.
+
+## Rules for these files
+
+- **One place per fact.** Decisions live in `architecture.md`, pins in
+  `hardware.md`, objects in `object-dictionary.md`. Milestone files link
+  there and do not repeat it.
+- **Small files.** About 100 lines each. Split before a file grows past
+  150 lines.
+- **Mark what is unverified.** "Verify in Mx" means the statement comes from
+  documentation or memory, not from a test on the board. Remove the mark when
+  the milestone has tested it, or correct the statement.
+- **Update with the code.** A change that alters behaviour described here
+  changes the doc in the same commit.
+- **Language.** Code and docs are English. The root `README.md` carries a
+  short German summary.

@@ -1,0 +1,31 @@
+# CANdidate
+
+ESP32 CANopen reference node for
+[CANopen Bench](https://github.com/NobseVomBerg/CANopen-Bench): a CANopen
+bootloader and a small CiA 401 firmware that is updated over CAN (CiA 302-3),
+addressed by LSS and built to be a template for own devices.
+
+**Status:** planning. No code yet; the build plan is in [docs/](docs/README.md).
+
+## Kurzbeschreibung (Deutsch)
+
+CANdidate ist ein CANopen-Referenzknoten auf ESP32-Basis. Er besteht aus einem
+CANopen-Bootloader und einer kleinen Firmware (CiA 401, eine LED). Die Firmware
+lässt sich über CAN aktualisieren (CiA 302-3) und startet nur mit gültiger
+Prüfsumme. Node-ID und Bitrate werden per LSS eingestellt. Das Projekt dient
+als Testgerät für die CANopen Bench und als Vorlage für eigene Geräte.
+
+## What it will do
+
+- CANopenNode v4 on ESP-IDF with the `esp_twai` driver
+- Bootloader app and firmware app in separate partitions, image check on
+  every start, recovery jumper
+- Program download by SDO block transfer (0x1F50, 0x1F51, 0x1F56, 0x1F57)
+- LSS, persistent node-ID / bitrate / application data in NVS
+- Board profiles: pins and features are configuration, not code
+- EDS files, object panels, download plugin and system tests for CANopen Bench
+
+## Documentation
+
+Start at [docs/README.md](docs/README.md): architecture, hardware, object
+dictionaries, testing and one file per milestone.

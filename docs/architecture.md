@@ -1,0 +1,123 @@
+# Architecture
+
+Decisions, with the reason for each. Unverified statements name the milestone
+that tests them.
+
+## 1. Two apps, stock IDF bootloader
+
+| Part | Partition | Role |
+|---|---|---|
+| IDF second-stage bootloader | 0x1000 | unmodified; picks and verifies the app |
+| BL app (`bootloader_app/`) | `factory` | CANopen bootloader: program download |
+| FW app (`firmware/`) | `ota_0` | CANopen application (CiA 401, LED) |
+
+- The CANopen bootloader is an ordinary ESP-IDF app. The IDF bootloader is too
+  small for a CANopen stack (limit 0x8000 bytes at the default table offset).
+- Base: ESP-IDF v6.1.x with the `esp_twai` driver API. Pin the exact version in
+  M0.
+- CANopenNode v4 is a git submodule of the fork
+  `github.com/NobseVomBerg/CANopenNode`, branch `fix-tx-overflow-latch`
+  (master plus one fix, reported upstream). Changes go into the fork as
+  commits, never as local edits in the submodule.
+
+## 2. Boot chain and image check
+
+Requirement: the FW starts only if its checksum is correct; otherwise the node
+stays in the BL.
+
+- Every ESP-IDF app image ends with a SHA-256 hash, appended by the build.
+- The IDF bootloader verifies the selected image on every start and falls back
+  to `factory` if the check fails. **Verify in M3** (corrupt `ota_0`, expect
+  the BL). `CONFIG_BOOTLOADER_SKIP_VALIDATE_*` options stay off.
+- `otadata` selects the app: erased → `factory` (BL), valid entry → `ota_0`.
+- The BL app additionally verifies the image after a download and before it
+  selects `ota_0`, and reports the result in 0x1F57.
+- Rejected alternative: BL app runs on every start and chain-loads the FW. It
+  needs custom code in the IDF bootloader and a second reset.
+- Optional later (M6): app rollback, so that a FW that boots but never becomes
+  operational is replaced by the BL. **Verify** that it works with one OTA slot.
+
+## 3. Flash layout (4 MB assumed, verify in M0)
+
+```
+# Name    Type  SubType  Offset    Size
+nvs       data  nvs      0x9000    0x4000
+otadata   data  ota      0xD000    0x2000
+factory   app   factory  0x10000   0x80000    # BL app
+ota_0     app   ota_0    0x90000   0x200000   # FW app
+fctry     data  nvs      0x290000  0x6000     # factory data
+```
+
+One `partitions.csv` in the repo root, used by both apps.
+
+## 4. Persistent data
+
+NVS, accessed only through `components/candidate_common` (same code and schema
+in BL and FW).
+
+| Partition / namespace | Key | Type | Default | Written by |
+|---|---|---|---|---|
+| `fctry` / `fct` | `hw_variant` | u16 | board profile | production flash |
+| `fctry` / `fct` | `serial` | u32 | low 32 bits of base MAC | production flash |
+| `nvs` / `cfg` | `schema` | u8 | 1 | first start |
+| `nvs` / `cfg` | `node_id` | u8 | 0x10 | LSS store |
+| `nvs` / `cfg` | `bitrate` | u16 (kbit/s) | 500 | LSS store |
+| `nvs` / `cfg` | `led_state` | u8 | 0 | FW, on change |
+| `nvs` / `upd` | `fw_crc` | u32 | 0 | BL, after download |
+| `nvs` / `upd` | `fw_state` | u8 | 0 = none | BL (1 = valid, 2 = invalid) |
+
+- A missing `fctry` partition or key is not an error: the default applies.
+- BL and FW version are not stored. They are read from the image headers
+  (`esp_app_desc_t`) of `factory` and `ota_0`.
+- `led_state` is written at most once per 2 s after the last change (flash
+  wear). The FW restores it at start.
+- A schema change increments `schema` and adds a migration step.
+
+## 5. CAN port (`components/co_port_esp32`)
+
+- One driver file implements CANopenNode's `CO_driver` interface on `esp_twai`.
+- RX: the driver callback only copies the frame into a queue; a task
+  dispatches to CANopenNode. Reason: `CONFIG_TWAI_ISR_CACHE_SAFE` keeps
+  reception alive during flash writes, and then callback code and data must be
+  in internal RAM.
+- Tasks: mainline (`CO_process`, 1 ms tick source), realtime 1 ms
+  (SYNC/RPDO/TPDO), RX dispatch.
+- Bus-off: automatic recovery, reported through the emergency object.
+- TX overflow is cleared as in the fork's fix (not only when an error counter
+  changes).
+- Pins, bitrate and node-ID never come from constants in code: pins from the
+  board profile ([hardware.md](hardware.md)), bitrate and node-ID from
+  persistence.
+
+## 6. Update flow (CiA 302-3)
+
+1. FW gets 0x1F51:01 = 0 (stop): erases `otadata`, restarts → BL runs.
+2. BL receives the unchanged IDF app image by SDO block transfer on 0x1F50:01.
+   It checks image magic and project name in the first block, then writes with
+   `esp_ota_write` to `ota_0`.
+3. After the last segment `esp_ota_end` verifies the image. The BL stores
+   `fw_crc` (CRC-32 of the image) and `fw_state` and updates 0x1F56 and 0x1F57.
+4. 0x1F51:01 = 1 (start): BL sets the boot partition to `ota_0` and restarts.
+
+- `esp_ota_begin` runs with `OTA_WITH_SEQUENTIAL_WRITES`: erasing the whole
+  partition at once could exceed the SDO timeout.
+- An aborted transfer leaves `otadata` erased, so the node stays in the BL.
+- Image pipeline in the BL: header check → transform → flash write. The
+  transform stage is empty. It is the place for decryption in proprietary
+  devices; the protocol does not change.
+- Flash Encryption and Secure Boot stay disabled (they burn eFuses for good).
+- CiA 710 (generic bootloader) was not available when this was written.
+
+## 7. Recovery
+
+`CONFIG_BOOTLOADER_FACTORY_RESET` with `OTA_DATA_ERASE`: holding the recovery
+pin for 5 s after reset erases `otadata` → BL. The pin is part of the board
+profile; a board without it disables the option.
+
+## 8. Node-ID, bitrate, LSS
+
+- Defaults: node-ID 0x10, 500 kbit/s.
+- LSS slave (CANopenNode `CO_LSSslave`, including fastscan) runs in BL and FW.
+  "Store configuration" writes `node_id` and `bitrate` to persistence; a
+  bitrate switch reconfigures the TWAI node.
+- The LSS address is 0x1018 (see [object-dictionary.md](object-dictionary.md)).
