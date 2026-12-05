@@ -16,7 +16,7 @@ a task needs; `docs/architecture.md` first.
 - `tools/` — `flash_all.py`, `update.py`, `nanobot-skills/`
 - `bench/` — EDS, plugin, panels, system tests for CANopen Bench
 - `docs/` — architecture, hardware, OD, testing, `milestones/`, `modules/`
-- `data/` — board pictures, local reference only (git-ignored)
+- `data/` — board pictures (pinout, top/bottom view), one folder per board
 
 ## Commands (valid from M1; fix the IDF version here in M0)
 

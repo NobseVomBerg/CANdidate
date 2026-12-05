@@ -48,9 +48,13 @@ the Kconfig symbols below through `components/candidate_common/board.h`.
 
 - GPIO16/17 are taken by PSRAM on WROVER modules: such a board needs other
   CAN pins in its profile.
-- Pictures of the board (pinout, size, top/bottom) are in
-  `data/20261015 ESP32 MiniBoards diymore/` on the development machine. The
-  folder is local reference material and not part of the repo.
+- Board pictures (source: diymore) are in
+  `data/20261015 ESP32 MiniBoards diymore/`:
+  [pinout](../data/20261015%20ESP32%20MiniBoards%20diymore/Pinout.png) and
+  [top and bottom view](../data/20261015%20ESP32%20MiniBoards%20diymore/Top%20and%20Bottom%20View.png).
+  The GPIO numbers and labels in the table above are taken from the pinout.
+
+![Pinout of the d1mini32 board](../data/20261015%20ESP32%20MiniBoards%20diymore/Pinout.png)
 
 ## Transceiver: TJA1051T/3
 

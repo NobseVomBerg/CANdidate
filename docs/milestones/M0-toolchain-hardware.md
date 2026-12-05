@@ -9,7 +9,7 @@ facts the later milestones assume are measured.
 
 | Path | Content |
 |---|---|
-| `.gitignore` | add to the existing file: `build/`, `sdkconfig`, `sdkconfig.old`, `managed_components/`, `dependencies.lock`, `__pycache__/` |
+| `.gitignore` | `build/`, `sdkconfig`, `sdkconfig.old`, `managed_components/`, `dependencies.lock`, `__pycache__/` |
 | `.gitmodules`, `components/CANopenNode` | submodule (see step 2) |
 | `tools/twai_smoke/` | throw-away IDF app: sends one frame per second, echoes received frames with ID + 1 |
 
