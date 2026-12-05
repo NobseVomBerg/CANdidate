@@ -129,3 +129,15 @@ profile; a board without it disables the option.
   "Store configuration" writes `node_id` and `bitrate` to persistence; a
   bitrate switch reconfigures the TWAI node.
 - The LSS address is 0x1018 (see [object-dictionary.md](object-dictionary.md)).
+- Pending node-ID and bitrate are static variables in `co_app.c`, loaded from
+  persistence once at start; LSS changes them, NMT reset communication makes
+  them active. Node-ID 0xFF (unconfigured) means no boot-up; the node answers
+  LSS and fastscan, and leaving the LSS state with a valid node-ID resets the
+  communication by itself.
+- Bit timing: "configure" sets the pending bitrate, "activate" (in
+  `co_lss.c`) silences the node, waits the switch delay, restarts the
+  communication at the new bitrate, waits the delay again, then sends the
+  boot-up. The new bitrate stays active until restart unless stored.
+- Bitrates `twai_new_node_onchip` accepts on the ESP32 (self test step 8):
+  1000, 800, 500, 250, 125, 50, 20 kbit/s. 10 kbit/s is rejected
+  ("bitrate can't achieve"); the LSS bit rate check refuses it.

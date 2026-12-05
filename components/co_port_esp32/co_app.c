@@ -13,6 +13,7 @@
 #include "esp_timer.h"
 
 #include "OD.h"
+#include "co_lss.h"
 #include "persist.h"
 #include "version.h"
 
@@ -28,13 +29,15 @@
 #define SDO_SRV_TIMEOUT_MS 1000
 #define SDO_CLI_TIMEOUT_MS 500
 
-/* The example OD has producer heartbeat 0; until the real OD exists (M2) the node starts with this. */
-#define DEFAULT_HEARTBEAT_MS 1000
-
 static const char *TAG = "co_app";
 
 static CO_t *s_co;
 static co_app_config_t s_cfg;
+
+/* Node-ID and bitrate that CO_LSSinit() and CO_CANinit() use. Loaded from persistence once at start, changed by LSS
+ * (CO_LSSinit keeps the pointers), so they must outlive every communication reset. */
+static uint8_t s_pending_node_id;
+static uint16_t s_pending_bitrate;
 
 CO_t *co_app_get(void)
 {
@@ -42,19 +45,17 @@ CO_t *co_app_get(void)
 }
 
 /* One communication reset: everything from CO_CANinit to normal mode. Returns false on a fatal error. */
-static bool comm_reset(void)
+static bool comm_reset(uint16_t tx_hold_ms)
 {
-    uint8_t pending_node_id = persist_get_node_id();
-    uint16_t pending_bitrate = persist_get_bitrate_kbit();
     uint32_t err_info = 0;
     CO_ReturnError_t err;
 
     OD_set_u32(OD_ENTRY_H1018_identity, 3, version_running(), true);
     OD_set_u32(OD_ENTRY_H1018_identity, 4, persist_get_serial(), true);
 
-    err = CO_CANinit(s_co, NULL, pending_bitrate);
+    err = CO_CANinit(s_co, NULL, s_pending_bitrate);
     if (err != CO_ERROR_NO) {
-        ESP_LOGE(TAG, "CO_CANinit(%u kbit/s) failed: %d", pending_bitrate, err);
+        ESP_LOGE(TAG, "CO_CANinit(%u kbit/s) failed: %d", s_pending_bitrate, err);
         return false;
     }
 
@@ -62,13 +63,14 @@ static bool comm_reset(void)
                                                  .productCode = OD_PERSIST_COMM.x1018_identity.productCode,
                                                  .revisionNumber = OD_PERSIST_COMM.x1018_identity.revisionNumber,
                                                  .serialNumber = OD_PERSIST_COMM.x1018_identity.serialNumber}};
-    err = CO_LSSinit(s_co, &lss_address, &pending_node_id, &pending_bitrate);
+    err = CO_LSSinit(s_co, &lss_address, &s_pending_node_id, &s_pending_bitrate);
     if (err != CO_ERROR_NO) {
         ESP_LOGE(TAG, "CO_LSSinit failed: %d", err);
         return false;
     }
+    co_lss_init(s_co);
 
-    uint8_t active_node_id = pending_node_id;
+    uint8_t active_node_id = s_pending_node_id;
     err = CO_CANopenInit(s_co, NULL, NULL, OD, NULL, NMT_CONTROL, FIRST_HB_TIME_MS, SDO_SRV_TIMEOUT_MS,
                          SDO_CLI_TIMEOUT_MS, false, active_node_id, &err_info);
     if (err != CO_ERROR_NO && err != CO_ERROR_NODE_ID_UNCONFIGURED_LSS) {
@@ -84,8 +86,12 @@ static bool comm_reset(void)
     if (s_cfg.on_init != NULL) {
         s_cfg.on_init(s_co);
     }
+    if (tx_hold_ms > 0) {
+        /* second half of the LSS bit timing switch: no frame may leave before this delay has passed */
+        vTaskDelay(pdMS_TO_TICKS(tx_hold_ms));
+    }
     CO_CANsetNormalMode(s_co->CANmodule);
-    ESP_LOGI(TAG, "running: node-ID 0x%02x, %u kbit/s%s", active_node_id, pending_bitrate,
+    ESP_LOGI(TAG, "running: node-ID 0x%02x, %u kbit/s%s", active_node_id, s_pending_bitrate,
              s_co->nodeIdUnconfigured ? " (node-ID unconfigured)" : "");
     return true;
 }
@@ -94,22 +100,32 @@ static void mainline_task(void *arg)
 {
     TickType_t wake = xTaskGetTickCount();
     int64_t last_us = esp_timer_get_time();
+    uint16_t tx_hold_ms = 0;
 
     for (;;) {
         CO_LOCK_OD(s_co->CANmodule);
-        bool ok = comm_reset();
+        bool ok = comm_reset(tx_hold_ms);
+        tx_hold_ms = 0;
         CO_UNLOCK_OD(s_co->CANmodule);
         if (!ok) {
             ESP_LOGE(TAG, "CANopen start failed, mainline stopped");
             vTaskDelete(NULL);
         }
         wake = xTaskGetTickCount();
+        last_us = esp_timer_get_time();
 
         CO_NMT_reset_cmd_t reset = CO_RESET_NOT;
         while (reset == CO_RESET_NOT) {
             int64_t now_us = esp_timer_get_time();
             reset = CO_process(s_co, false, (uint32_t)(now_us - last_us), NULL);
             last_us = now_us;
+            if (co_lss_take_bitrate_switch(&tx_hold_ms)) {
+                /* LSS "activate bit timing": silence, then a communication reset at the pending bitrate */
+                CO_CANmodule_disable(s_co->CANmodule);
+                vTaskDelay(pdMS_TO_TICKS(tx_hold_ms));
+                reset = CO_RESET_COMM;
+                break;
+            }
             vTaskDelayUntil(&wake, 1);
         }
         if (reset != CO_RESET_COMM) {
@@ -127,11 +143,9 @@ static void realtime_task(void *arg)
     for (;;) {
         CO_LOCK_OD(s_co->CANmodule);
         if (!s_co->nodeIdUnconfigured && s_co->CANmodule->CANnormal) {
-            bool_t sync_was = false;
             const uint32_t dt_us = 1000;
-            sync_was = CO_process_SYNC(s_co, dt_us, NULL);
-            CO_process_RPDO(s_co, sync_was, dt_us, NULL);
-            CO_process_TPDO(s_co, sync_was, dt_us, NULL);
+            CO_process_RPDO(s_co, false, dt_us, NULL);
+            CO_process_TPDO(s_co, false, dt_us, NULL);
             if (s_cfg.on_1ms != NULL) {
                 s_cfg.on_1ms(s_co);
             }
@@ -158,8 +172,10 @@ esp_err_t co_app_start(const co_app_config_t *cfg)
     }
     ESP_LOGI(TAG, "CANopenNode objects: %lu bytes", (unsigned long)heap_used);
 
+    s_pending_node_id = persist_get_node_id();
+    s_pending_bitrate = persist_get_bitrate_kbit();
+
     co_port_init();
-    OD_set_u16(OD_ENTRY_H1017_producerHeartbeatTime, 0, DEFAULT_HEARTBEAT_MS, true);
 
 #if CONFIG_CANDIDATE_CAN_SELF_TEST
     co_selftest_start();

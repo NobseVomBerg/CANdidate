@@ -25,6 +25,8 @@ extern "C" {
 void board_led_init(void);
 /* Applies CONFIG_CANDIDATE_LED_ACTIVE_LOW */
 void board_led_set(bool on);
+/* Logical state last set with board_led_set() */
+bool board_led_get(void);
 
 #ifdef __cplusplus
 }

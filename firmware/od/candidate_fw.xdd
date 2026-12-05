@@ -17,10 +17,10 @@
     </ProfileHeader>
     <ProfileBody xmlns:q1="http://www.canopen.org/xml/1.1" xsi:type="q1:ProfileBody_Device_CANopen" formatName="CANopen" formatVersion="1.0" fileName="DS301_profile.xpd" fileCreator="" fileCreationDate="2020-11-23" fileCreationTime="13:00:00.0000000+02:00" fileModifiedBy="" fileModificationDate="2023-09-05" fileModificationTime="15:39:22.9764490+02:00" fileVersion="1" supportedLanguages="en" xmlns="">
       <q1:DeviceIdentity>
-        <q1:vendorName></q1:vendorName>
-        <q1:vendorID></q1:vendorID>
-        <q1:productName>New Product</q1:productName>
-        <q1:productID></q1:productID>
+        <q1:vendorName>CANdidate</q1:vendorName>
+        <q1:vendorID>0</q1:vendorID>
+        <q1:productName>CANdidate FW</q1:productName>
+        <q1:productID>0x43440001</q1:productID>
         <q1:version versionType="SW">0</q1:version>
         <q1:version versionType="FW">0</q1:version>
         <q1:version versionType="HW">0</q1:version>
@@ -624,13 +624,34 @@
               <UDINT />
             </q1:varDeclaration>
           </q1:struct>
+          <q1:array name="Write output 8-bit" uniqueID="UID_ARR_6200">
+            <q1:subrange lowerLimit="0" upperLimit="1" />
+            <USINT />
+          </q1:array>
+          <q1:struct name="Device info" uniqueID="UID_REC_2000">
+            <q1:varDeclaration name="Highest sub-index supported" uniqueID="UID_RECSUB_200000">
+              <USINT />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="Hardware variant" uniqueID="UID_RECSUB_200001">
+              <UINT />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="BL version" uniqueID="UID_RECSUB_200002">
+              <UDINT />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="FW version" uniqueID="UID_RECSUB_200003">
+              <UDINT />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="Running app" uniqueID="UID_RECSUB_200004">
+              <USINT />
+            </q1:varDeclaration>
+          </q1:struct>
         </q1:dataTypeList>
         <q1:parameterList>
           <q1:parameter uniqueID="UID_OBJ_1000">
             <description lang="en">* bit 16-31: Additional information
 * bit 0-15: Device profile number</description>
             <UDINT />
-            <q1:defaultValue value="0x00000000" />
+            <q1:defaultValue value="0x00020191" />
             <q1:property name="CO_countLabel" value="NMT" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
           </q1:parameter>
@@ -737,6 +758,7 @@
             <q1:defaultValue value="0x00000080" />
             <q1:property name="CO_countLabel" value="SYNC" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_1006" access="readWrite">
             <description lang="en">Period of SYNC transmission in µs (0 = transmission disabled).</description>
@@ -744,29 +766,31 @@
             <q1:defaultValue value="0" />
             <q1:property name="CO_countLabel" value="SYNC_PROD" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_1007" access="readWrite">
             <description lang="en">Synchronous window leghth in µs (0 = not used). All synchronous PDOs must be transmitted within this time window.</description>
             <UDINT />
             <q1:defaultValue value="0" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_1008">
             <label lang="en">Manufacturer device name</label>
             <STRING />
-            <q1:property name="CO_disabled" value="true" />
+            <q1:defaultValue value="CANdidate FW" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_1009">
             <label lang="en">Manufacturer hardware version</label>
             <STRING />
-            <q1:property name="CO_disabled" value="true" />
+            <q1:defaultValue value="00000000000" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_100A">
             <label lang="en">Manufacturer software version</label>
             <STRING />
-            <q1:property name="CO_disabled" value="true" />
+            <q1:defaultValue value="00000000000" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_100C" access="readWrite">
@@ -791,6 +815,7 @@
 * Writing value 0x65766173 ('s','a','v','e' from LSB to MSB) stores corresponding data.</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_ARR_1010" />
             <q1:property name="CO_countLabel" value="STORAGE" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_101000">
             <label lang="en">Highest sub-index supported</label>
@@ -823,6 +848,7 @@
   * bit 0: If set, CANopen device restores parameters
 * Writing value 0x64616F6C ('l','o','a','d' from LSB to MSB) restores corresponding data.</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_ARR_1011" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_101100">
             <label lang="en">Highest sub-index supported</label>
@@ -858,6 +884,7 @@
             <q1:defaultValue value="0x00000100" />
             <q1:property name="CO_countLabel" value="TIME" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_1013" access="readWrite">
             <label lang="en">High resolution time stamp</label>
@@ -888,6 +915,7 @@
             <q1:dataTypeIDRef uniqueIDRef="UID_ARR_1016" />
             <q1:property name="CO_countLabel" value="HB_CONS" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_101600">
             <label lang="en">Highest sub-index supported</label>
@@ -937,7 +965,7 @@
           <q1:parameter uniqueID="UID_OBJ_1017" access="readWrite">
             <description lang="en">Heartbeat producer time in ms (0 = disable transmission).</description>
             <UINT />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="1000" />
             <q1:property name="CO_countLabel" value="HB_PROD" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
           </q1:parameter>
@@ -964,7 +992,7 @@
           <q1:parameter uniqueID="UID_SUB_101802">
             <label lang="en">Product code</label>
             <UDINT />
-            <q1:defaultValue value="0x00000000" />
+            <q1:defaultValue value="0x43440001" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_101803">
             <label lang="en">Revision number</label>
@@ -984,6 +1012,7 @@
             <USINT />
             <q1:defaultValue value="0" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_1020">
             <label lang="en">Verify configuration</label>
@@ -1249,6 +1278,7 @@
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1280" />
             <q1:property name="CO_countLabel" value="SDO_CLI" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_128000">
             <label lang="en">Highest sub-index supported</label>
@@ -1293,7 +1323,7 @@
           <q1:parameter uniqueID="UID_SUB_140001" access="readWrite">
             <label lang="en">COB-ID used by RPDO</label>
             <UDINT />
-            <q1:defaultValue value="$NODEID+0x80000200" />
+            <q1:defaultValue value="$NODEID+0x200" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_140002" access="readWrite">
             <label lang="en">Transmission type</label>
@@ -1319,6 +1349,7 @@
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1401" />
             <q1:property name="CO_countLabel" value="RPDO" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_140100">
             <label lang="en">Highest sub-index supported</label>
@@ -1354,6 +1385,7 @@
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1402" />
             <q1:property name="CO_countLabel" value="RPDO" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_140200">
             <label lang="en">Highest sub-index supported</label>
@@ -1389,6 +1421,7 @@
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1403" />
             <q1:property name="CO_countLabel" value="RPDO" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_140300">
             <label lang="en">Highest sub-index supported</label>
@@ -1461,12 +1494,12 @@
           <q1:parameter uniqueID="UID_SUB_160000" access="readWrite">
             <label lang="en">Number of mapped application objects in PDO</label>
             <USINT />
-            <q1:defaultValue value="0" />
+            <q1:defaultValue value="1" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_160001" access="readWrite">
             <label lang="en">Application object 1</label>
             <UDINT />
-            <q1:defaultValue value="0x00000000" />
+            <q1:defaultValue value="0x62000108" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_160002" access="readWrite">
             <label lang="en">Application object 2</label>
@@ -1514,6 +1547,7 @@
   * bit 0-7: data length in bits</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1601" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_160100" access="readWrite">
             <label lang="en">Number of mapped application objects in PDO</label>
@@ -1571,6 +1605,7 @@
   * bit 0-7: data length in bits</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1602" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_160200" access="readWrite">
             <label lang="en">Number of mapped application objects in PDO</label>
@@ -1628,6 +1663,7 @@
   * bit 0-7: data length in bits</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1603" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_160300" access="readWrite">
             <label lang="en">Number of mapped application objects in PDO</label>
@@ -1803,6 +1839,7 @@
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1801" />
             <q1:property name="CO_countLabel" value="TPDO" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_180100">
             <label lang="en">Highest sub-index supported</label>
@@ -1854,6 +1891,7 @@
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1802" />
             <q1:property name="CO_countLabel" value="TPDO" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_180200">
             <label lang="en">Highest sub-index supported</label>
@@ -1905,6 +1943,7 @@
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1803" />
             <q1:property name="CO_countLabel" value="TPDO" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_180300">
             <label lang="en">Highest sub-index supported</label>
@@ -2056,6 +2095,7 @@
   * bit 0-7: data length in bits</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1A01" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_1A0100" access="readWrite">
             <label lang="en">Number of mapped application objects in PDO</label>
@@ -2113,6 +2153,7 @@
   * bit 0-7: data length in bits</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1A02" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_1A0200" access="readWrite">
             <label lang="en">Number of mapped application objects in PDO</label>
@@ -2170,6 +2211,7 @@
   * bit 0-7: data length in bits</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_REC_1A03" />
             <q1:property name="CO_storageGroup" value="PERSIST_COMM" />
+            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_1A0300" access="readWrite">
             <label lang="en">Number of mapped application objects in PDO</label>
@@ -2273,6 +2315,49 @@
             <label lang="en">Application object 8</label>
             <UDINT />
             <q1:defaultValue value="0x00000000" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_OBJ_2000">
+            <description lang="en">Device info: hardware variant, BL and FW version (major &lt;&lt; 16 | minor &lt;&lt; 8 | patch, 0 if no valid app), running app (1 = FW, 2 = BL).</description>
+            <q1:dataTypeIDRef uniqueIDRef="UID_REC_2000" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_200000">
+            <label lang="en">Highest sub-index supported</label>
+            <USINT />
+            <q1:defaultValue value="0x04" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_200001">
+            <label lang="en">Hardware variant</label>
+            <UINT />
+            <q1:defaultValue value="0x0000" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_200002">
+            <label lang="en">BL version</label>
+            <UDINT />
+            <q1:defaultValue value="0x00000000" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_200003">
+            <label lang="en">FW version</label>
+            <UDINT />
+            <q1:defaultValue value="0x00000000" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_200004">
+            <label lang="en">Running app</label>
+            <USINT />
+            <q1:defaultValue value="0x01" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_OBJ_6200">
+            <description lang="en">CiA 401 write output 8-bit. Sub-index 1: bit 0 = LED.</description>
+            <q1:dataTypeIDRef uniqueIDRef="UID_ARR_6200" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_620000">
+            <label lang="en">Number of output groups</label>
+            <USINT />
+            <q1:defaultValue value="0x01" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_620001" access="readWrite">
+            <label lang="en">Write output 1 to 8</label>
+            <USINT />
+            <q1:defaultValue value="0x00" />
           </q1:parameter>
         </q1:parameterList>
       </q1:ApplicationProcess>
@@ -2604,6 +2689,17 @@
             <CANopenSubObject subIndex="06" name="Application object 6" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_1A0406" />
             <CANopenSubObject subIndex="07" name="Application object 7" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_1A0407" />
             <CANopenSubObject subIndex="08" name="Application object 8" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_1A0408" />
+          </CANopenObject>
+          <CANopenObject index="2000" name="Device info" objectType="9" uniqueIDRef="UID_OBJ_2000" subNumber="5">
+            <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_200000" />
+            <CANopenSubObject subIndex="01" name="Hardware variant" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_200001" />
+            <CANopenSubObject subIndex="02" name="BL version" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_200002" />
+            <CANopenSubObject subIndex="03" name="FW version" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_200003" />
+            <CANopenSubObject subIndex="04" name="Running app" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_200004" />
+          </CANopenObject>
+          <CANopenObject index="6200" name="Write output 8-bit" objectType="8" uniqueIDRef="UID_OBJ_6200" subNumber="2">
+            <CANopenSubObject subIndex="00" name="Number of output groups" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_620000" />
+            <CANopenSubObject subIndex="01" name="Write output 1 to 8" objectType="7" PDOmapping="RPDO" uniqueIDRef="UID_SUB_620001" />
           </CANopenObject>
         </q2:CANopenObjectList>
         <dummyUsage>

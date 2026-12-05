@@ -36,6 +36,7 @@ typedef struct {
 static twai_node_handle_t s_node;
 static CO_CANmodule_t *s_module;
 static bool s_running; /* node enabled */
+static volatile uint16_t s_active_kbit; /* bitrate of the current node, 0 if none */
 static QueueHandle_t s_rx_queue;
 static SemaphoreHandle_t s_send_mutex;
 static SemaphoreHandle_t s_rx_mutex; /* dispatch vs. re-initialisation */
@@ -179,10 +180,10 @@ void co_port_init(void)
 
 /* ---- CO_driver interface ---- */
 
-static bool bitrate_valid(uint16_t kbit)
+bool co_port_bitrate_supported(uint16_t kbit)
 {
     switch (kbit) {
-    case 10: case 20: case 50: case 125: case 250: case 500: case 800: case 1000:
+    case 20: case 50: case 125: case 250: case 500: case 800: case 1000: /* 10 kbit/s: TWAI prescaler range */
         return true;
     default:
         return false;
@@ -233,7 +234,7 @@ CO_ReturnError_t CO_CANmodule_init(CO_CANmodule_t *CANmodule, void *CANptr, CO_C
     if (CANmodule == NULL || rxArray == NULL || txArray == NULL) {
         return CO_ERROR_ILLEGAL_ARGUMENT;
     }
-    if (!bitrate_valid(CANbitRate)) {
+    if (!co_port_bitrate_supported(CANbitRate)) {
         return CO_ERROR_ILLEGAL_BAUDRATE;
     }
     co_port_init();
@@ -291,6 +292,7 @@ CO_ReturnError_t CO_CANmodule_init(CO_CANmodule_t *CANmodule, void *CANptr, CO_C
     if (err == ESP_OK) {
         err = twai_node_register_event_callbacks(s_node, &cbs, NULL);
     }
+    s_active_kbit = err == ESP_OK ? CANbitRate : 0;
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "TWAI node setup failed: %s", esp_err_to_name(err));
         if (s_node != NULL) {
@@ -439,6 +441,11 @@ void CO_CANmodule_process(CO_CANmodule_t *CANmodule)
 void co_port_set_rx_tap(co_port_rx_tap_t cb)
 {
     s_tap = cb;
+}
+
+uint16_t co_port_active_bitrate_kbit(void)
+{
+    return s_active_kbit;
 }
 
 esp_err_t co_port_send_raw(uint16_t id, const uint8_t *data, uint8_t dlc)

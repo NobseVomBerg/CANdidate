@@ -90,7 +90,10 @@ CO_t *co_app_get(void);
 - Tasks: mainline (`CO_process`, period 1 ms, priority 5), 1 ms task
   (SYNC/RPDO/TPDO + `on_1ms`, priority 6), RX dispatch (priority 7).
   `CONFIG_FREERTOS_HZ=1000`.
-- LSS store callbacks and the bitrate switch come in M2.
+- LSS store callbacks and the bitrate switch: see architecture.md section 8 (M2).
+- OD extensions on objects that a PDO maps (0x6200) must be registered before
+  `CO_CANopenInitPDO`, which copies the OD access; `on_init` is too late for
+  them. The FW registers them in `app_main` before `co_app_start`.
 
 ## Self test (`co_selftest.c`)
 

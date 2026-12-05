@@ -4,11 +4,15 @@ Two ODs: `bootloader_app/od/candidate_bl.xdd` and `firmware/od/candidate_fw.xdd`
 
 ## Tooling
 
-- Edit the `.xdd` files with CANopenEditor (fork
-  `github.com/NobseVomBerg/CANopenEditor`).
-- Export from the editor: `OD.c` / `OD.h` (CANopenNode v4) next to the `.xdd`,
+- The `.xdd` is the source. Edit it with the CANopenEditor GUI (v4.2.3,
+  `C:\Programs\CANopenEditor` on the development machine) or directly as XML.
+  Do not go through an EDS import: it loses CANopenNode's count labels.
+- `python tools/od_export.py <app>` runs the editor's CLI (`EDSSharp.exe`,
+  path in `CANOPENEDITOR_CLI`) and writes `OD.c` / `OD.h` next to the `.xdd`
   and the EDS to `bench/eds/`. Generated files are committed and never edited
   by hand.
+- Unused objects of the DS301 profile stay in the `.xdd` with the editor's
+  disabled flag.
 
 ## Identity (0x1018)
 
@@ -36,10 +40,12 @@ Two ODs: `bootloader_app/od/candidate_bl.xdd` and `firmware/od/candidate_fw.xdd`
 | 0x1009 | Hardware version | x | x | from `hw_variant` |
 | 0x100A | Software version | x | x | from the app descriptor |
 | 0x1014 | COB-ID EMCY | x | x | |
+| 0x1015 | Inhibit time EMCY | – | x | |
 | 0x1017 | Producer heartbeat time | x | x | default 1000 ms |
 | 0x1018 | Identity | x | x | see above |
 | 0x1200 | SDO server | x | x | block transfer enabled |
 | 0x1400 / 0x1600 | RPDO1 comm / mapping | – | x | maps 0x6200:01 |
+| 0x1800 / 0x1A00 | TPDO1 comm / mapping | – | x | no mapping, for modules |
 | 0x1F50:01 | Program data | x | – | DOMAIN, write only |
 | 0x1F51:01 | Program control | x | x | see below |
 | 0x1F56:01 | Program software identification | x | x | `fw_crc` |

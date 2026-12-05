@@ -2,6 +2,8 @@
 
 #include "driver/gpio.h"
 
+static bool s_led_on;
+
 void board_led_init(void)
 {
 #if CONFIG_CANDIDATE_PIN_LED >= 0
@@ -13,6 +15,7 @@ void board_led_init(void)
 
 void board_led_set(bool on)
 {
+    s_led_on = on;
 #if CONFIG_CANDIDATE_PIN_LED >= 0
 #ifdef CONFIG_CANDIDATE_LED_ACTIVE_LOW
     on = !on;
@@ -21,4 +24,9 @@ void board_led_set(bool on)
 #else
     (void)on;
 #endif
+}
+
+bool board_led_get(void)
+{
+    return s_led_on;
 }

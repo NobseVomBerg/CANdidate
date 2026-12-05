@@ -17,7 +17,8 @@ extern "C" {
 #endif
 
 /* Stack configuration (defaults and flags: CANopenNode 301/CO_config.h).
- * Enabled: LSS slave, SDO block transfer. Disabled: SDO client, LSS master, gateway, trace, storage. */
+ * Enabled: LSS slave, SDO block transfer. Disabled: SDO client, LSS master, gateway, trace, storage, and (OD of the
+ * app has none of them) SYNC, TIME and the heartbeat consumer. PDO is the default without its SYNC flag. */
 #define CO_CONFIG_SDO_SRV                                                                                              \
     (CO_CONFIG_SDO_SRV_SEGMENTED | CO_CONFIG_SDO_SRV_BLOCK | CO_CONFIG_GLOBAL_FLAG_CALLBACK_PRE                        \
      | CO_CONFIG_GLOBAL_FLAG_TIMERNEXT | CO_CONFIG_GLOBAL_FLAG_OD_DYNAMIC)
@@ -28,6 +29,13 @@ extern "C" {
 #define CO_CONFIG_GTW                 (0)
 #define CO_CONFIG_TRACE               (0)
 #define CO_CONFIG_STORAGE             (0)
+#define CO_CONFIG_SYNC                (0)
+#define CO_CONFIG_TIME                (0)
+#define CO_CONFIG_HB_CONS             (0)
+#define CO_CONFIG_PDO                                                                                                  \
+    (CO_CONFIG_RPDO_ENABLE | CO_CONFIG_TPDO_ENABLE | CO_CONFIG_RPDO_TIMERS_ENABLE | CO_CONFIG_TPDO_TIMERS_ENABLE       \
+     | CO_CONFIG_PDO_OD_IO_ACCESS | CO_CONFIG_GLOBAL_RT_FLAG_CALLBACK_PRE | CO_CONFIG_GLOBAL_FLAG_TIMERNEXT          \
+     | CO_CONFIG_GLOBAL_FLAG_OD_DYNAMIC)
 
 #define CO_LITTLE_ENDIAN
 #define CO_SWAP_16(x) x

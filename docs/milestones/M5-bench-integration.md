@@ -13,15 +13,15 @@ the sketch with exact files and steps at the start of the milestone.
 
 | Path | Content |
 |---|---|
-| `bench/plugin/` | SWDL plugin: the update sequence of `tools/update.py` in the Bench's plugin form |
-| `bench/panels/` | object panels: FW (LED, device info), BL (program control, flash status, device info) |
+| `bench/plugin/` | Bench plugin, built as a wheel: SWDL strategy (the update sequence of `tools/update.py`), the two EDS files, object panels for FW (LED, device info) and BL (program control, flash status, device info) |
 | `bench/tests/05_swdl.yaml` | update system tests including negative tests |
 | `bench/README.md` | how to install plugin, EDS files, panels and tests into a Bench |
 
 ## Steps
 
-1. Read the plugin interface in the Bench repository (download protocols are
-   delivered there as vendor plugins). If a question cannot be answered from
+1. Read the plugin interface in the Bench repository. Vendor plugins are
+   wheels that bundle EDS files, panels, header files and the download
+   protocol; this plugin is the open example of one. If a question cannot be answered from
    the code, ask the Bench sessions instead of guessing.
 2. Write the plugin. Keep the sequence identical to `tools/update.py`; shared
    logic belongs in one Python module used by both, if the plugin form allows.

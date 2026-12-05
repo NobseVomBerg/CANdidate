@@ -29,13 +29,43 @@
 | Program download, good and bad images, abort | `05_swdl.yaml` | M5 |
 | Store / restore, fault injection | `06_template.yaml` | M6 |
 
-## Open: Bench details
+## On-board self test
 
-The YAML format, the plugin interface, EDS assignment and LSS-master support
-of CANopen Bench are **not described here yet**. Look them up in the Bench
-repository (`C:\Projects\CANopen-Bench` on the development machine) when M2
-starts, and add a short section here with the test format and the commands to
-run a test file and to find its report.
+Until a transceiver is wired, and afterwards as a regression test without a
+bus: the self-test build (`-D CANDIDATE_SELFTEST=1`) runs the controller in
+loopback and plays the bus partner itself. Steps and commands are in the
+milestone files; the log ends with `SELFTEST PASS` or `SELFTEST FAIL`.
+
+## Bench details
+
+Looked up in the Bench repository (`C:\Projects\CANopen-Bench` on the
+development machine) in M2 by a scout; check a statement in the named file
+before building on it.
+
+- **Test format:** `docs/ablaeufe/testfall-format.md`. Bus steps include
+  `nmt`, `sdo_read`, `sdo_write`, `wait`, `wait_for`, `expect_emcy`,
+  `expect_no_emcy`, `can_send`, `lss_assign`, `lss_fastscan`, `scan`, `swdl`,
+  `manual`; plugin steps are `<plugin>.<key>`. Small example:
+  `examples/testcases/TC0003_nmt_transitions.yaml`.
+- **Running tests:** no stand-alone CLI. The Bench must run and be connected;
+  tests start through `POST /api/action` (`run_start` with test ids) or the
+  MCP tool `tests_run`. HTML reports are written to `<workspace>\results\`.
+- **EDS assignment:** `[DeviceInfo]` VendorNumber / ProductNumber of the EDS
+  against 0x1018:01 / :02 of the node. Revision and serial do not count. EDS
+  files live in `<workspace>\eds\`.
+- **Plugins:** delivered as a wheel with the entry-point group
+  `canopen_bench.plugins`. A vendor wheel bundles what belongs to the
+  vendor's devices and is usually not public: EDS files, object panels,
+  header files for name resolution, the download protocol. CANdidate is open
+  source, so how its plugin is installed does not matter.
+- **Object panels:** `*.panel.yaml`, format in `docs/panel-format.md`. They
+  come from the plugin, not from the workspace.
+- **Download protocol:** a `SwdlStrategy` returned by the plugin
+  (`canopen_bench/plugin.py`, `docs/extending.md`). Firmware files are read
+  from `<workspace>\firmware`.
+- **LSS master:** switch state global, configure node-ID, store, fastscan
+  (`canopen_bench/lss.py`). No bit-timing services.
+- **Adapters:** IXXAT, PCAN, Vector, SocketCAN, demo mode.
 
 A power cycle cannot be commanded over CAN. Tests that need one use the NMT
 reset where that is equivalent and name the manual step where it is not.
