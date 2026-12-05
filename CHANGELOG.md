@@ -4,6 +4,26 @@ One section per project version (git tag). Each names the bootloader (BL) and
 firmware (FW) version it contains. The rules are in
 [docs/versioning.md](docs/versioning.md).
 
+## 0.5.0 — 2026-12-05
+
+BL 0.3.0, FW 0.4.0. Milestone M6, blocks A, B, C and E.
+
+Tested with the on-board self test (40 steps, `SELFTEST PASS`) and the host
+tests (33 tests). Not tested on a real bus yet.
+
+- Store / restore in both apps: 0x1010 saves the communication parameters,
+  0x1011 erases all stored settings
+- Firmware: fault injection in record 0x2100 (emergency, heartbeat pause, SDO
+  delay, bus-off)
+- Fixed: the emergency for a bus-off was lost; it is now sent after the
+  recovery
+- Factory data: `tools/make_fctry.py` and `flash_all.py --fctry` (hardware
+  variant, serial number)
+- Host tests in `tests/`: `tools/update.py` against a simulated node, facts
+  that live in more than one file, `version_parse()`
+- Fixed in `tools/update.py`: a missing boot-up ended in a traceback
+- CI on GitHub: build of both apps for every board profile, host tests
+
 ## 0.4.0 — 2026-12-05
 
 BL 0.2.0, FW 0.3.0. Milestones M0 to M4.
