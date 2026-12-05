@@ -3,7 +3,8 @@
 Usage: python tools/flash_all.py --port COM9 [--selftest] [--boot fw|bl] [--no-build] [--erase]
 
 Flash layout (partitions.csv): IDF bootloader 0x1000, partition table 0x8000, bootloader app (factory) 0x10000,
-firmware (ota_0) 0x90000. Afterwards otadata is erased, so the board starts in the bootloader app; with --boot fw
+firmware (ota_0) 0x90000; with --selftest a second copy of the firmware image goes to 0x2A0000 (not in the partition
+table), the source of the self-test download. Afterwards otadata is erased, so the board starts in the bootloader app; with --boot fw
 (default) ota_0 is selected, so it starts the firmware. Run it in the activated ESP-IDF environment.
 --selftest builds and flashes the self-test variants (build_selftest) of both apps.
 """
@@ -19,6 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 IDF_PATH = Path(os.environ.get("IDF_PATH", ""))
 OTADATA = (0xD000, 0x2000)
 FW_OFFSET = 0x90000
+SOURCE_OFFSET = 0x2A0000  # behind the last partition: copy of the FW image, source of the self-test download
+SOURCE_MAX = 0x100000
 
 
 def run(cmd, cwd=None):
@@ -69,6 +72,11 @@ def main() -> int:
     settings = bl_args["flash_settings"]
     files = {int(off, 16): bl_dir / name for off, name in bl_args["flash_files"].items()}
     files[FW_OFFSET] = fw_dir / fw_args["app"]["file"]
+    if args.selftest:
+        if files[FW_OFFSET].stat().st_size > SOURCE_MAX:
+            print("the FW image is larger than the source area of the download test", file=sys.stderr)
+            return 1
+        files[SOURCE_OFFSET] = files[FW_OFFSET]
     for off, path in sorted(files.items()):
         print(f"  0x{off:05x} {path.relative_to(ROOT)}")
 

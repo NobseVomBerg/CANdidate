@@ -23,7 +23,10 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 
+#include "esp_flash.h"
+#include "esp_image_format.h"
 #include "esp_log.h"
+#include "esp_rom_crc.h"
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_twai.h"
@@ -33,6 +36,7 @@
 #include "co_app.h"
 #include "fwstate.h"
 #include "persist.h"
+#include "301/crc16-ccitt.h"
 
 #define STAGE_DONE 99
 
@@ -45,9 +49,32 @@ static uint8_t s_node_id;
 static volatile uint16_t s_flood_id; /* 0: off */
 static volatile uint32_t s_flood_count;
 static volatile uint8_t s_flood_seen[256];
+/* During a download (st_sdo_download): the client's own frames and the heartbeats are not queued (a sub-block is 127
+ * frames), the heartbeats only feed the gap statistics. */
+static volatile bool s_xfer;
+static volatile int64_t s_hb_last_us;
+static volatile int64_t s_hb_max_gap_us;
+static volatile uint32_t s_hb_count;
 
 static void tap(uint16_t id, uint8_t dlc, const uint8_t *data)
 {
+    if (id == 0x700 + s_node_id && dlc >= 1 && data[0] != 0) {
+        int64_t now = esp_timer_get_time();
+
+        if (s_xfer) {
+            if (s_hb_last_us != 0 && now - s_hb_last_us > s_hb_max_gap_us) {
+                s_hb_max_gap_us = now - s_hb_last_us;
+            }
+            s_hb_count++;
+        }
+        s_hb_last_us = now;
+        if (s_xfer) {
+            return;
+        }
+    }
+    if (s_xfer && id == 0x600 + s_node_id) {
+        return;
+    }
     if (s_flood_id != 0 && id == s_flood_id && dlc == 2) {
         uint32_t seq = data[0] | ((uint32_t)data[1] << 8);
         if (seq < sizeof(s_flood_seen)) {
@@ -64,7 +91,7 @@ static void tap(uint16_t id, uint8_t dlc, const uint8_t *data)
 
 void st_report(int n, const char *name, bool ok, const char *fmt, ...)
 {
-    char info[96] = "";
+    char info[160] = "";
     va_list ap;
 
     va_start(ap, fmt);
@@ -336,6 +363,242 @@ bool st_nmt_reset_communication(void)
 
     xQueueReset(s_queue);
     return co_port_send_raw(0x000, nmt, 2) == ESP_OK;
+}
+
+/* SDO download, client side. Segmented: 7 bytes per frame, every frame answered. Block: sub-blocks of up to 127 frames,
+ * one answer per sub-block (protocol of CiA 301, with the CRC-16 of the block transfer). The data come from flash. */
+
+#define BLOCK_SEGMENTS_MAX 127
+#define SEGMENT_TIMEOUT_MS 1500
+
+static uint8_t s_xfer_buf[BLOCK_SEGMENTS_MAX * 7];
+static uint32_t s_win_start;
+static uint32_t s_win_len;
+
+bool st_source_from_flash(uint32_t address, uint32_t max_size, st_source_t *src)
+{
+    const esp_partition_pos_t pos = {.offset = address, .size = max_size};
+    esp_image_metadata_t meta;
+
+    if (esp_image_verify(ESP_IMAGE_VERIFY_SILENT, &pos, &meta) != ESP_OK) {
+        return false;
+    }
+    src->address = address;
+    src->size = meta.image_len;
+    return true;
+}
+
+uint32_t st_source_crc32(const st_source_t *src)
+{
+    uint32_t crc = 0;
+
+    for (uint32_t offset = 0; offset < src->size;) {
+        uint32_t n = src->size - offset > sizeof(s_xfer_buf) ? sizeof(s_xfer_buf) : src->size - offset;
+
+        s_win_len = 0;
+        if (esp_flash_read(NULL, s_xfer_buf, src->address + offset, n) != ESP_OK) {
+            return 0;
+        }
+        crc = esp_rom_crc32_le(crc, s_xfer_buf, n);
+        offset += n;
+    }
+    return crc;
+}
+
+/* Returns the source bytes from offset on (at least min(want, rest) of them) */
+static const uint8_t *source_window(const st_download_t *dl, uint32_t offset, uint32_t want)
+{
+    if (s_win_len == 0 || offset < s_win_start || offset + want > s_win_start + s_win_len) {
+        uint32_t n = dl->src.size - offset;
+
+        if (n > sizeof(s_xfer_buf)) {
+            n = sizeof(s_xfer_buf);
+        }
+        s_win_len = 0;
+        if (esp_flash_read(NULL, s_xfer_buf, dl->src.address + offset, n) != ESP_OK) {
+            return NULL;
+        }
+        if (dl->flip_at != 0 && dl->flip_at >= offset && dl->flip_at < offset + n) {
+            s_xfer_buf[dl->flip_at - offset] ^= 0x01;
+        }
+        s_win_start = offset;
+        s_win_len = n;
+    }
+    return s_xfer_buf + (offset - s_win_start);
+}
+
+static void send_sdo_abort(uint16_t index, uint8_t sub, uint32_t code)
+{
+    uint8_t d[8] = {0x80, index & 0xFF, index >> 8, sub, code & 0xFF, (code >> 8) & 0xFF, (code >> 16) & 0xFF, code >> 24};
+
+    co_port_send_raw(0x600 + s_node_id, d, 8);
+}
+
+static bool send_request(const uint8_t *d)
+{
+    return co_port_send_raw(0x600 + s_node_id, d, 8) == ESP_OK;
+}
+
+/* The next SDO answer: 0 and the frame, the abort code of an abort, or 1 on timeout */
+static uint32_t sdo_answer(st_frame_t *f, uint32_t timeout_ms)
+{
+    if (!st_wait_frame(0x580 + s_node_id, 8, -1, timeout_ms, f)) {
+        return 1;
+    }
+    return f->data[0] == 0x80 ? abort_code_of(f) : 0;
+}
+
+static uint32_t end_timeout(const st_download_t *dl)
+{
+    return dl->end_timeout_ms != 0 ? dl->end_timeout_ms : 10000;
+}
+
+static void put_u32(uint8_t *p, uint32_t v)
+{
+    p[0] = v & 0xFF;
+    p[1] = (v >> 8) & 0xFF;
+    p[2] = (v >> 16) & 0xFF;
+    p[3] = v >> 24;
+}
+
+static uint32_t download_segmented(uint16_t index, uint8_t sub, const st_download_t *dl, st_download_result_t *res)
+{
+    uint8_t req[8] = {0x21, index & 0xFF, index >> 8, sub};
+    st_frame_t f;
+    uint32_t offset = 0;
+    uint32_t code;
+
+    put_u32(&req[4], dl->src.size);
+    if (!send_request(req)) {
+        return 1;
+    }
+    if ((code = sdo_answer(&f, SEGMENT_TIMEOUT_MS)) != 0 || f.data[0] != 0x60) {
+        return code != 0 ? code : 1;
+    }
+    for (int toggle = 0; offset < dl->src.size; toggle ^= 1) {
+        uint32_t n = dl->src.size - offset;
+        bool last;
+
+        if (dl->abort_after != 0 && offset >= dl->abort_after) {
+            send_sdo_abort(index, sub, 0x08000000);
+            res->client_aborted = true;
+            return 0;
+        }
+        n = n > 7 ? 7 : n;
+        last = offset + n == dl->src.size;
+        const uint8_t *data = source_window(dl, offset, n);
+        if (data == NULL) {
+            return 1;
+        }
+        uint8_t seg[8] = {(uint8_t)((toggle << 4) | ((7 - n) << 1) | (last ? 1 : 0))};
+        memcpy(&seg[1], data, n);
+        res->crc32 = esp_rom_crc32_le(res->crc32, seg + 1, n);
+        if (!send_request(seg)) {
+            return 1;
+        }
+        if ((code = sdo_answer(&f, last ? end_timeout(dl) : SEGMENT_TIMEOUT_MS)) != 0) {
+            return code;
+        }
+        if (f.data[0] != (0x20 | (toggle << 4))) {
+            return 1;
+        }
+        offset += n;
+        res->sent = offset;
+    }
+    return 0;
+}
+
+static uint32_t download_block(uint16_t index, uint8_t sub, const st_download_t *dl, st_download_result_t *res)
+{
+    uint8_t req[8] = {0xC6, index & 0xFF, index >> 8, sub}; /* client, CRC supported, size indicated */
+    st_frame_t f;
+    uint32_t offset = 0;
+    uint32_t code;
+    uint16_t crc16 = 0;
+
+    put_u32(&req[4], dl->src.size);
+    if (!send_request(req)) {
+        return 1;
+    }
+    if ((code = sdo_answer(&f, SEGMENT_TIMEOUT_MS)) != 0 || (f.data[0] & 0xFB) != 0xA0) {
+        return code != 0 ? code : 1;
+    }
+    bool crc_on = (f.data[0] & 0x04) != 0;
+    uint32_t blksize = f.data[4];
+
+    while (offset < dl->src.size) {
+        if (blksize == 0 || blksize > BLOCK_SEGMENTS_MAX) {
+            return 1;
+        }
+        if (dl->abort_after != 0 && offset >= dl->abort_after) {
+            send_sdo_abort(index, sub, 0x08000000);
+            res->client_aborted = true;
+            return 0;
+        }
+        uint32_t want = dl->src.size - offset;
+        want = want > blksize * 7 ? blksize * 7 : want;
+        const uint8_t *data = source_window(dl, offset, want);
+        if (data == NULL) {
+            return 1;
+        }
+        uint32_t segs = (want + 6) / 7;
+        for (uint32_t seq = 1; seq <= segs; seq++) {
+            uint32_t n = want - (seq - 1) * 7;
+            uint8_t seg[8] = {0};
+
+            n = n > 7 ? 7 : n;
+            seg[0] = seq | (offset + (seq - 1) * 7 + n == dl->src.size ? 0x80 : 0);
+            memcpy(&seg[1], data + (seq - 1) * 7, n);
+            if (!send_request(seg)) {
+                return 1;
+            }
+        }
+        if ((code = sdo_answer(&f, SEGMENT_TIMEOUT_MS)) != 0) {
+            return code;
+        }
+        if (f.data[0] != 0xA2 || f.data[1] > segs) {
+            return 1;
+        }
+        /* the server confirmed f.data[1] segments; the rest is sent again in the next sub-block */
+        uint32_t acked = f.data[1] * 7 > want ? want : f.data[1] * 7;
+        res->crc32 = esp_rom_crc32_le(res->crc32, data, acked);
+        crc16 = crc16_ccitt(data, acked, crc16);
+        offset += acked;
+        res->sent = offset;
+        blksize = f.data[2];
+    }
+    uint32_t unused = (7 - dl->src.size % 7) % 7;
+    uint8_t end[8] = {(uint8_t)(0xC1 | (unused << 2)), crc_on ? (crc16 & 0xFF) : 0, crc_on ? (crc16 >> 8) : 0};
+
+    if (!send_request(end)) {
+        return 1;
+    }
+    if ((code = sdo_answer(&f, end_timeout(dl))) != 0) {
+        return code;
+    }
+    return f.data[0] == 0xA1 ? 0 : 1;
+}
+
+void st_sdo_download(uint16_t index, uint8_t sub, const st_download_t *dl, st_download_result_t *res)
+{
+    memset(res, 0, sizeof(*res));
+    s_win_len = 0;
+    xQueueReset(s_queue);
+    s_hb_max_gap_us = 0;
+    s_hb_count = 0;
+    s_xfer = true;
+
+    int64_t t0 = esp_timer_get_time();
+    res->abort_code = dl->block ? download_block(index, sub, dl, res) : download_segmented(index, sub, dl, res);
+    int64_t t1 = esp_timer_get_time();
+
+    if (s_hb_last_us != 0 && t1 - s_hb_last_us > s_hb_max_gap_us) {
+        s_hb_max_gap_us = t1 - s_hb_last_us; /* no heartbeat since the last one */
+    }
+    s_xfer = false;
+    res->duration_us = t1 - t0;
+    res->max_heartbeat_gap_ms = (int)(s_hb_max_gap_us / 1000);
+    res->heartbeats = s_hb_count;
 }
 
 /* Step 8: the bitrates twai_new_node_onchip accepts on this chip must be the list the LSS bit rate check uses. Runs

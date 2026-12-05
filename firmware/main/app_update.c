@@ -18,6 +18,7 @@
 static const char *TAG = "app_update";
 
 static volatile bool s_stop_requested;
+static volatile bool s_reset_requested;
 static OD_extension_t s_control_extension;
 
 static ODR_t control_write(OD_stream_t *stream, const void *buf, OD_size_t count, OD_size_t *count_written)
@@ -34,6 +35,9 @@ static ODR_t control_write(OD_stream_t *stream, const void *buf, OD_size_t count
         break;
     case 1: /* start: already running */
         break;
+    case 2: /* reset: restart, the boot selection stays */
+        s_reset_requested = true;
+        break;
     case 3: /* clear: only the bootloader can do it */
         return ODR_DATA_DEV_STATE;
     default:
@@ -47,6 +51,11 @@ static void action_task(void *arg)
 {
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(20));
+        if (s_reset_requested) {
+            vTaskDelay(pdMS_TO_TICKS(ACTION_DELAY_MS));
+            ESP_LOGI(TAG, "0x1F51 = 2: restarting");
+            esp_restart();
+        }
         if (s_stop_requested) {
             vTaskDelay(pdMS_TO_TICKS(ACTION_DELAY_MS));
             esp_err_t err = fwstate_select_bl();

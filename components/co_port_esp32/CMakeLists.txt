@@ -18,7 +18,7 @@ idf_component_register(
     SRCS "CO_driver_esp32.c" "co_app.c" "co_lss.c" "co_info.c" "co_selftest.c" ${CO_SRCS} "${CANDIDATE_OD_DIR}/OD.c"
     INCLUDE_DIRS "." "${CO_DIR}" "${CANDIDATE_OD_DIR}"
     REQUIRES esp_driver_twai freertos candidate_common
-    PRIV_REQUIRES esp_timer esp_system log)
+    PRIV_REQUIRES esp_timer esp_system log esp_rom spi_flash bootloader_support)
 
 # Third-party code: keep its warnings visible but do not fail the build on them.
 set_source_files_properties(${CO_SRCS} "${CANDIDATE_OD_DIR}/OD.c" PROPERTIES COMPILE_OPTIONS "-Wno-error")

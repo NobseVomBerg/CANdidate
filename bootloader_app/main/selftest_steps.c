@@ -8,7 +8,10 @@
  *   5  BL after that restart (step 18), then 0x1F51 = 1 starts the FW (stage 6)
  *   8  BL after the second stop (step 21), corrupts ota_0 and selects it (step 22), restart: the IDF bootloader falls
  *      back to the factory app
- *   9  BL after the fallback: rejected FW reported (step 23), 0x1F51 = 3 clears it (step 24)
+ *   9  BL after the fallback: rejected FW reported (step 23), 0x1F51 = 3 clears it (step 24); M4: downloads of a wrong
+ *      image (26) and of the FW copy with a client abort (27), restart
+ *  10  BL without FW (28); block download with a flipped bit (29) and of the good image (30); 0x1F51 = 2 (31)
+ *  11  BL after the reset, FW valid (32); 0x1F51 = 1 starts it (stage 12 runs in the FW)
  */
 
 #include "sdkconfig.h"
@@ -147,6 +150,166 @@ static void step_rejected_and_clear(void)
               (unsigned long)st2, persist_get_fw_state(), (unsigned long)fwv, fwstate_fw_selected());
 }
 
+/* Polls 0x1F57 until it has the wanted value: an abandoned download is noticed by the node within a few ms, or when
+ * the SDO server times out (1 s). */
+static bool wait_flash_status(uint32_t want, uint32_t timeout_ms, uint32_t *last)
+{
+    for (uint32_t waited = 0; waited <= timeout_ms; waited += 100) {
+        *last = 99;
+        if (st_sdo_read_u32(0x1F57, 1, last) == 0 && *last == want) {
+            return true;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    return false;
+}
+
+/* 26 (stage 9): the BL's own image is no FW: refused at the header check, 0x1F57 = 0x06.
+ * The server checks the header when the first chunk (SDO buffer, 900 bytes) is complete, so at most that much is sent. */
+static void step_dl_wrong_image(void)
+{
+    const esp_partition_t *factory =
+        esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, NULL);
+    st_download_t dl = {.block = false};
+    st_download_result_t res = {0};
+    uint32_t status = 99;
+    bool source = factory != NULL && st_source_from_flash(factory->address, factory->size, &dl.src);
+
+    if (source) {
+        st_sdo_download(0x1F50, 1, &dl, &res);
+    }
+    bool read_ok = source && wait_flash_status(0x06, 1500, &status);
+    st_report(26, "download wrong image", source && read_ok && res.abort_code == 0x08000020 && res.sent <= 900,
+              "source=%d abort=0x%08lx sent=%lu 0x1F57=0x%02lx", source, source ? (unsigned long)res.abort_code : 0,
+              source ? (unsigned long)res.sent : 0, (unsigned long)status);
+}
+
+/* 27 (stage 9): segmented download of the FW copy, the client aborts after 20 kB */
+static void step_dl_client_abort(void)
+{
+    st_download_t dl = {.block = false, .abort_after = 20 * 1024};
+    st_download_result_t res = {0};
+    uint32_t status = 99, fwv = 99;
+    bool source = st_source_from_flash(ST_SOURCE_FW_COPY, ST_SOURCE_AREA, &dl.src);
+
+    if (source) {
+        st_sdo_download(0x1F50, 1, &dl, &res);
+    }
+    bool flagged = source && wait_flash_status(0x02, 3000, &status);
+    bool fwv_ok = st_sdo_read_u32(0x2000, 3, &fwv) == 0 && fwv == 0;
+    st_report(27, "download client abort",
+              source && res.client_aborted && res.abort_code == 0 && res.sent >= dl.abort_after && flagged && fwv_ok
+                  && persist_get_fw_state() == FW_STATE_NONE && !fwstate_fw_selected(),
+              "source=%lu bytes sent=%lu in %lu ms 0x1F57=0x%02lx 0x2000:03=%lu", source ? (unsigned long)dl.src.size : 0,
+              source ? (unsigned long)res.sent : 0, source ? (unsigned long)(res.duration_us / 1000) : 0,
+              (unsigned long)status, (unsigned long)fwv);
+}
+
+/* 28 (stage 10): a restart after the aborted download comes back as BL without FW */
+static void step_dl_restart_without_fw(void)
+{
+    uint32_t status = 99, fwv = 99, running = 0;
+    bool boot = st_wait_bootup(st_node_id(), 3000);
+    bool ok = boot && fwstate_running_is_bl() && !fwstate_fw_selected() && st_sdo_read_u32(0x1F57, 1, &status) == 0
+              && status == 0x02 && st_sdo_read_u32(0x2000, 3, &fwv) == 0 && fwv == 0
+              && st_sdo_read_u32(0x2000, 4, &running) == 0 && running == 2;
+    bool start_refused = st_sdo_write_u8(0x1F51, 1, 1) == 0x08000022;
+    st_report(28, "bl without fw after abort", ok && start_refused && persist_get_fw_state() == FW_STATE_NONE,
+              "boot=%d 0x1F57=0x%02lx 0x2000:03=%lu running=%lu fw_state=%u start_refused=%d", boot,
+              (unsigned long)status, (unsigned long)fwv, (unsigned long)running, persist_get_fw_state(),
+              start_refused);
+}
+
+/* 29 (stage 10): block download of the FW copy with a bit flipped at 50 %: refused at the end */
+static void step_dl_flipped(void)
+{
+    st_download_t dl = {.block = true};
+    st_download_result_t res = {0};
+    uint32_t status = 99, crc = 99;
+    bool source = st_source_from_flash(ST_SOURCE_FW_COPY, ST_SOURCE_AREA, &dl.src);
+
+    if (source) {
+        dl.flip_at = dl.src.size / 2;
+        st_sdo_download(0x1F50, 1, &dl, &res);
+    }
+    bool read_ok = st_sdo_read_u32(0x1F57, 1, &status) == 0 && st_sdo_read_u32(0x1F56, 1, &crc) == 0;
+    bool start_refused = st_sdo_write_u8(0x1F51, 1, 1) == 0x08000022;
+    st_report(29, "download flipped bit",
+              source && res.abort_code == 0x08000020 && res.sent == dl.src.size && read_ok && status == 0x06 && crc == 0
+                  && persist_get_fw_state() == FW_STATE_NONE && start_refused && !fwstate_fw_selected(),
+              "abort=0x%08lx sent=%lu/%lu 0x1F57=0x%02lx 0x1F56=%lu fw_state=%u start_refused=%d",
+              source ? (unsigned long)res.abort_code : 0, source ? (unsigned long)res.sent : 0,
+              source ? (unsigned long)dl.src.size : 0, (unsigned long)status, (unsigned long)crc,
+              persist_get_fw_state(), start_refused);
+}
+
+/* 30 (stage 10): block download of the FW copy; the image is stored and checked; transfer time and heartbeat gap */
+static void step_dl_good(void)
+{
+    st_download_t dl = {.block = true};
+    st_download_result_t res = {0};
+    uint32_t status = 99, crc = 0, fwv = 0, hb = 0;
+    bool source = st_source_from_flash(ST_SOURCE_FW_COPY, ST_SOURCE_AREA, &dl.src);
+
+    if (source) {
+        st_sdo_download(0x1F50, 1, &dl, &res);
+    }
+    bool read_ok = st_sdo_read_u32(0x1F57, 1, &status) == 0 && st_sdo_read_u32(0x1F56, 1, &crc) == 0
+                   && st_sdo_read_u32(0x2000, 3, &fwv) == 0 && st_sdo_read_u32(0x1017, 0, &hb) == 0;
+    bool done = source && res.abort_code == 0 && res.sent == dl.src.size;
+    bool stored = read_ok && status == 0 && crc == res.crc32 && persist_get_fw_crc() == res.crc32
+                  && persist_get_fw_state() == FW_STATE_VALID && fwv != 0 && fwv == fwstate_fw_version()
+                  && fwstate_verify_fw() == ESP_OK && !fwstate_fw_selected();
+    bool gap_ok = hb > 0 && (uint32_t)res.max_heartbeat_gap_ms <= 2 * hb;
+    unsigned long ms = (unsigned long)(res.duration_us / 1000);
+    st_report(30, "download good image", done && stored && gap_ok,
+              "%lu bytes in %lu ms = %lu kB/s, max heartbeat gap %d ms (period %lu ms, %lu seen), crc 0x%08lx, fw 0x%08lx, "
+              "abort=0x%lx 0x1F57=0x%02lx",
+              (unsigned long)res.sent, ms, ms ? (unsigned long)res.sent / ms : 0, res.max_heartbeat_gap_ms,
+              (unsigned long)hb, (unsigned long)res.heartbeats, (unsigned long)res.crc32, (unsigned long)fwv,
+              (unsigned long)res.abort_code, (unsigned long)status);
+}
+
+/* 31 (stage 10): 0x1F51 = 2 restarts the BL, the FW stays valid (checked in stage 11) */
+static void step_reset(void)
+{
+    st_set_stage(11);
+    if (st_sdo_write_u8(0x1F51, 1, 2) != 0) {
+        st_report(31, "bl reset", false, "0x1F51 = 2 refused");
+        st_finish();
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(3000));
+    st_report(31, "bl reset", false, "no restart");
+    st_finish();
+}
+
+/* 32 (stage 11): BL after the reset, the FW is still valid; then 0x1F51 = 1 starts it (checked in the FW, stage 12) */
+static void step_after_reset_and_start(void)
+{
+    st_source_t src;
+    uint32_t status = 99, crc = 99, fwv = 0, running = 0;
+    bool boot = st_wait_bootup(st_node_id(), 3000);
+    bool source = st_source_from_flash(ST_SOURCE_FW_COPY, ST_SOURCE_AREA, &src);
+    uint32_t want_crc = source ? st_source_crc32(&src) : 0;
+    bool ok = boot && fwstate_running_is_bl() && !fwstate_fw_selected() && st_sdo_read_u32(0x1F57, 1, &status) == 0
+              && status == 0 && st_sdo_read_u32(0x1F56, 1, &crc) == 0 && crc == want_crc && want_crc != 0
+              && st_sdo_read_u32(0x2000, 3, &fwv) == 0 && fwv != 0 && st_sdo_read_u32(0x2000, 4, &running) == 0
+              && running == 2 && persist_get_fw_state() == FW_STATE_VALID;
+    st_report(32, "bl after reset, fw valid", ok, "boot=%d 0x1F57=0x%02lx 0x1F56=0x%08lx (want 0x%08lx) 0x2000:03=0x%08lx "
+              "fw_state=%u", boot, (unsigned long)status, (unsigned long)crc, (unsigned long)want_crc,
+              (unsigned long)fwv, persist_get_fw_state());
+    st_set_stage(12);
+    if (st_sdo_write_u8(0x1F51, 1, 1) != 0) {
+        st_report(25, "start fw", false, "0x1F51 = 1 refused");
+        st_finish();
+        return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(3000));
+    st_report(25, "start fw", false, "no restart");
+    st_finish();
+}
+
 void selftest_app_run(uint32_t stage)
 {
     switch (stage) {
@@ -187,7 +350,20 @@ void selftest_app_run(uint32_t stage)
 
     case 9:
         step_rejected_and_clear();
-        st_finish();
+        step_dl_wrong_image();
+        step_dl_client_abort();
+        st_goto_stage(10);
+        break;
+
+    case 10:
+        step_dl_restart_without_fw();
+        step_dl_flipped();
+        step_dl_good();
+        step_reset();
+        break;
+
+    case 11:
+        step_after_reset_and_start();
         break;
 
     default:

@@ -7,12 +7,12 @@ ESP32 CANopen reference node for
 bootloader and a small CiA 401 firmware that is updated over CAN (CiA 302-3),
 addressed by LSS and built to be a template for own devices.
 
-**Status:** in development (bootloader 0.1.0, firmware 0.2.0). Both apps run
+**Status:** in development (bootloader 0.2.0, firmware 0.3.0). Both apps run
 on the board and pass an on-board self test without a CAN bus: CANopen
 communication, LED by SDO and PDO, LSS, switching between firmware and
-bootloader, refusal of a damaged firmware image. Not done yet: test on a real
-bus with CANopen Bench, program download over CAN (next milestone), Bench
-plugin. Progress per milestone is in [docs/](docs/README.md).
+bootloader, program download by SDO block transfer, refusal of a wrong or
+damaged firmware image. Not done yet: test on a real bus with CANopen Bench
+(including the update script `tools/update.py`) and the Bench plugin. Progress per milestone is in [docs/](docs/README.md).
 
 ## Kurzbeschreibung (Deutsch)
 

@@ -9,6 +9,7 @@
  *   3  checks the final state, then the FW side of 0x1F51; 0x1F51 = 0 leads to the BL (stage 4)
  *   6  FW started by the BL; restart
  *   7  still the FW; 0x1F51 = 0 leads to the BL (stage 8)
+ *  12  the FW that the BL received by SDO (M4, step 33); end of the run
  */
 
 #include "sdkconfig.h"
@@ -358,6 +359,24 @@ static void step_fw_runs(int n, const char *name)
     st_report(n, name, ok, "boot=%d 0x1F51=%lu running=%lu", boot, (unsigned long)control, (unsigned long)running);
 }
 
+/* 33 (stage 12): the FW that the BL received by SDO runs; its 0x1F56 is the CRC-32 of the image */
+static void step_fw_after_download(void)
+{
+    st_source_t src;
+    uint32_t control = 99, running = 0, crc = 99, fwv = 0;
+    bool boot = st_wait_bootup(st_node_id(), 3000);
+    bool source = st_source_from_flash(ST_SOURCE_FW_COPY, ST_SOURCE_AREA, &src);
+    uint32_t want_crc = source ? st_source_crc32(&src) : 0;
+    bool ok = boot && !fwstate_running_is_bl() && st_sdo_read_u32(0x1F51, 1, &control) == 0 && control == 1
+              && st_sdo_read_u32(0x2000, 4, &running) == 0 && running == 1
+              && st_sdo_read_u32(0x2000, 3, &fwv) == 0 && fwv == version_running()
+              && st_sdo_read_u32(0x1F56, 1, &crc) == 0 && crc == want_crc && want_crc != 0
+              && persist_get_fw_crc() == want_crc;
+    st_report(33, "fw after download", ok, "boot=%d 0x1F51=%lu running=%lu 0x2000:03=0x%08lx 0x1F56=0x%08lx (want 0x%08lx)",
+              boot, (unsigned long)control, (unsigned long)running, (unsigned long)fwv, (unsigned long)crc,
+              (unsigned long)want_crc);
+}
+
 void selftest_app_run(uint32_t stage)
 {
     switch (stage) {
@@ -416,6 +435,11 @@ void selftest_app_run(uint32_t stage)
     case 7:
         step_fw_runs(20, "fw stays after restart");
         stop_to_bl(21, 8);
+        break;
+
+    case 12:
+        step_fw_after_download();
+        st_finish();
         break;
 
     default:

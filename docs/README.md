@@ -27,7 +27,7 @@ recreated from them: read only what the task needs.
 | [M1](milestones/M1-can-port.md) | CANopenNode port, board profiles, persistence | self test done, bus test open (needs transceiver) |
 | [M2](milestones/M2-firmware-od.md) | FW object dictionary, LED, PDO, LSS, EDS in the Bench | self test done, Bench tests open (needs transceiver) |
 | [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | self test done; recovery pin and Bench test open |
-| [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | open |
+| [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | self test done; `update.py` on a real bus open |
 | [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | open |
 | [M6](milestones/M6-template.md) | Store/restore, fault injection, CI, module template | open |
 

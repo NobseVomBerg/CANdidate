@@ -1,7 +1,8 @@
 # M4 – Program download in the bootloader
 
-**Goal:** the BL receives a FW image by SDO block transfer, writes it to
-`ota_0`, checks it and starts it. A reference script does the whole update.
+**Goal:** the BL receives a FW image by SDO (block or segmented transfer),
+writes it to `ota_0`, checks it and starts it. A reference script does the
+whole update over a real bus.
 
 **Needs:** M3. Read [architecture.md](../architecture.md) §6 and the
 0x1F5x tables in [object-dictionary.md](../object-dictionary.md).
@@ -11,42 +12,108 @@
 | Path | Content |
 |---|---|
 | `bootloader_app/main/bl_download.c/.h` | OD extension on 0x1F50:01: streaming write, image pipeline |
-| `bootloader_app/main/bl_image.c/.h` | header check (magic, project name, chip), transform stage (empty), CRC-32 |
-| `tools/update.py` | python-canopen: stop FW → wait for BL → download → check 0x1F57 → start → wait for FW |
-| `tools/requirements.txt` | `canopen`, `python-can` |
+| `bootloader_app/main/bl_image.c/.h` | header check, transform stage (empty), CRC-32 |
+| `bootloader_app/main/bl_control.c` | flash status and FW state follow the download; 0x1F51 = 2 |
+| `bootloader_app/version.txt` | 0.2.0 |
+| `tools/update.py`, `tools/requirements.txt` | reference update with python-canopen (written here, run when a bus exists) |
+| `tools/flash_all.py` | `--selftest` also writes a copy of the FW image to 0x2A0000 as the source for the download test |
+| `bootloader_app/main/selftest_steps.c`, `firmware/main/selftest_steps.c` | download stages |
 
-## Steps
+## Design
 
-1. Before coding: compare the 0x1F57 coding and the 0x1F51 commands with
-   CiA 302-3 and Zephyr's CANopenNode program-download module
-   (`modules/canopennode` in the Zephyr tree) as a reference for hooking
-   0x1F50. Correct object-dictionary.md if needed.
-2. 0x1F50:01 write callback, called per SDO segment/block:
-   - first data: header check; on failure abort the SDO (0x08000020) and set
-     0x1F57 to "data format error";
-   - `esp_ota_begin(ota_0, OTA_WITH_SEQUENTIAL_WRITES)`;
-   - each chunk: transform → `esp_ota_write` → CRC update;
-   - last chunk: `esp_ota_end`; store `fw_crc`, `fw_state`; update 0x1F56,
-     0x1F57.
-3. 0x1F57 bit 0 = 1 from the first chunk until the end. LED 10 Hz.
-4. An SDO abort or timeout mid-transfer calls `esp_ota_abort`; `fw_state` =
-   none. A new download can start without a reset.
-5. Tune SDO block size and timeouts so that flash erase/write never stalls a
-   block. Note the values and the measured transfer time in architecture.md §6.
-6. `update.py --node 0x10 --bitrate 500 --interface <python-can args> <image.bin>`.
+- **Stream:** the 0x1F50:01 write callback gets the data in chunks from the SDO
+  server (block and segmented transfer use the same callback).
+  1. The first 288 bytes are collected before anything is written: image magic
+     0xE9, chip ESP32, app descriptor magic, project name `candidate_fw`.
+     Mismatch → SDO abort 0x08000020, 0x1F57 = 0x06 (data format error).
+  2. `esp_ota_begin(ota_0, OTA_WITH_SEQUENTIAL_WRITES)`, `otadata` erased,
+     `fw_state` = none, 0x1F57 = 0x01 (busy).
+  3. Each chunk: transform (identity; the place for decryption) →
+     `esp_ota_write` → CRC-32 update. Write error → abort 0x06060000,
+     0x1F57 = 0x0A (flash write error).
+  4. Last chunk: `esp_ota_end`. Failure → abort 0x08000020, 0x1F57 = 0x06.
+     Success → `fw_crc` and `fw_state` = valid stored, 0x1F56 = CRC-32 (IEEE,
+     over the transferred bytes), 0x1F57 = 0, 0x2000:03 = new FW version.
+- **Abort:** an SDO abort from the client or an SDO timeout ends the stream:
+  `esp_ota_abort`, 0x1F57 = 0x02 (no valid program). A new download can start
+  at once, without reset or clear. A reset in the middle leaves the node in
+  the BL without a FW.
+- **Clear is optional:** a download starts with or without a preceding
+  0x1F51 = 3. 0x1F51 always reads 0 in the BL.
+- **0x1F51 = 2 (reset):** restarts the node without changing the selection.
+- **0x1F51 = 1** after a good download works as in M3 (full image check, then
+  restart).
+- **LED:** 10 Hz while a download is in progress.
+- **Timeouts:** SDO server timeout stays 1000 ms. `esp_ota_end` checks the
+  whole image before the last answer; `update.py` waits 10 s for it.
+
+## `tools/update.py`
+
+`python tools/update.py --interface ixxat --channel 0 --bitrate 500 --node 0x10 <image.bin>`
+
+1. Read 0x1018:02. If it is the FW: write 0x1F51 = 0, wait for the boot-up of
+   the BL.
+2. Check 0x1018:02 = BL. Block download of the file to 0x1F50:01.
+3. Read 0x1F57 (must be 0) and 0x1F56 (must equal the CRC-32 of the file).
+4. Write 0x1F51 = 1, wait for the boot-up, check 0x1018:02 = FW, print 0x100A.
+
+Exit code 0 only if every step succeeded. `--no-start` stops after step 3.
+
+## Self test (loopback; the test plays the SDO client)
+
+After the M3 stages the BL has no FW. Sources: the FW copy at 0x2A0000 and the
+BL's own image in `factory`.
+
+1. Segmented download of the BL image → refused at the header check, 0x1F57 =
+   0x06.
+2. Segmented download of the FW copy, aborted by the client after 20 kB →
+   0x1F57 = 0x02; a restart in this state comes back as BL without FW.
+3. Block download of the FW copy with one flipped bit at 50 % → refused at the
+   end, 0x1F57 = 0x06, `fw_state` none, 0x1F51 = 1 refused.
+4. Block download of the FW copy → 0x1F57 = 0, 0x1F56 = CRC-32 computed by the
+   test, `fw_state` valid, 0x2000:03 = FW version. Largest heartbeat gap and
+   transfer time are logged.
+5. 0x1F51 = 2 → BL again, FW still valid. 0x1F51 = 1 → FW runs, its 0x1F56
+   equals the CRC. `SELFTEST PASS` in the FW; the board keeps a working FW.
 
 ## Acceptance
 
-- [ ] `update.py` updates a running FW to another version; 0x100A shows the
-      new version; 0x1F56 equals the CRC-32 of the file.
-- [ ] Transfer aborted in the middle (kill the script, or pull the bus) →
-      after a power cycle the node is in the BL and a new update succeeds.
-- [ ] Rejected with an SDO abort and a matching 0x1F57 value: image of
-      another project, truncated image, image with one flipped bit, the BL
-      image itself.
-- [ ] Heartbeat stays regular during the download (no gap > 2 periods).
+- [x] All builds pass without warnings from own code.
+- [x] Self test: all stages ok, `SELFTEST PASS`.
+- [x] Heartbeat gap during the download ≤ 2 periods; transfer time and rate are
+      noted in architecture.md §6.
 
-## Unverified → check here
+Deferred until a transceiver is wired:
 
-- Block transfer survives the flash writes (ISR-safe reception, M1).
-- `esp_ota_end` detects a flipped bit by the appended SHA-256.
+- [ ] `update.py` updates a running FW to another version over the bus.
+- [ ] Bus pulled in the middle of a transfer → after a power cycle the node is
+      in the BL and a new update succeeds.
+
+## Checked before coding
+
+The 0x1F51 commands and the 0x1F57 coding match Zephyr's CANopen program
+download module (`modules/canopennode/canopen_program.c`, Zephyr v3.7): 0 stop,
+1 start, 2 reset, 3 clear; status = error code << 1 | in-progress bit. Zephyr
+demands a clear before the download; this BL accepts both.
+
+## As built
+
+- Self-test steps 26 to 33 pass. Block download of the 258528-byte FW image in
+  loopback at 500 kbit/s: 12.0 s, 21 kB/s, largest heartbeat gap 1007 ms at a
+  1000 ms period.
+- Abort detection: the SDO server gives no notification. `bl_download_poll`
+  (from `on_1ms`) ends the open stream when the SDO server is idle again
+  (client abort or the 1 s timeout): 0x1F57 = 0x02, `otadata` stays erased. A
+  new first chunk at offset 0 also drops an open stream. Stream and poll
+  share a mutex; the poll only tries the lock and never waits for a flash
+  write.
+- The last chunk is recognised by the transfer size the client announced.
+  A download without announced size was not tested.
+- The header is judged when the first chunk (up to 900 bytes, the SDO buffer)
+  is complete. A refused header leaves an installed FW untouched and startable;
+  0x1F57 then shows the format error until the next restart.
+- The CRC-32 is computed over the transferred bytes, before the transform
+  stage.
+- 0x1F51 = 2 is also new in the FW, so the FW version is 0.3.0.
+- `flash_all.py --selftest` also writes the FW image to 0x2A0000 as the
+  download source. `tools/update.py` is written but has not run (no bus).

@@ -45,7 +45,7 @@ Three version numbers, all `major.minor.patch`.
 | Planning (docs only) | 0.0.1 | 0.0.1 | 0.0.1 |
 | M2 done (FW with LED, PDO, LSS) | 0.2.0 | 0.0.1 | 0.1.0 |
 | M3 done (BL app, boot chain) | 0.3.0 | 0.1.0 | 0.2.0 |
-| M4 done (program download) | 0.4.0 | 0.2.0 | 0.2.x |
+| M4 done (program download) | 0.4.0 | 0.2.0 | 0.3.0 |
 | M5 done (Bench integration, all system tests green) | 1.0.0 | 1.0.0 | 1.0.0 |
 
 The table is a guide: the rules above decide, and a number is never reused.

@@ -15,9 +15,9 @@ void app_main(void)
     board_led_init();
     ESP_LOGI(TAG, "CANdidate bootloader app %s", version_running_str());
 
-    bl_control_init();
     co_info_init();
+    bl_control_init();
 
-    static const co_app_config_t cfg = {.on_init = bl_control_on_init};
+    static const co_app_config_t cfg = {.on_init = bl_control_on_init, .on_1ms = bl_control_on_1ms};
     ESP_ERROR_CHECK(co_app_start(&cfg));
 }

@@ -68,6 +68,39 @@ uint8_t st_flood_seen(uint32_t seq); /* how often this sequence number arrived *
 
 bool st_near(int measured, int expected); /* within 20 % */
 
+/* SDO download to the node (the self test as client). The data are read from flash. */
+#define ST_SOURCE_FW_COPY 0x2A0000 /* written by tools/flash_all.py --selftest: copy of the FW image */
+#define ST_SOURCE_AREA 0x100000
+
+typedef struct {
+    uint32_t address; /* raw flash address of the image */
+    uint32_t size;    /* image length */
+} st_source_t;
+
+typedef struct {
+    st_source_t src;
+    bool block;               /* block transfer, else segmented */
+    uint32_t flip_at;         /* offset of a byte whose lowest bit is inverted while sending, 0 = none */
+    uint32_t abort_after;     /* the client aborts the transfer once this many bytes are confirmed, 0 = never */
+    uint32_t end_timeout_ms;  /* wait for the answer to the last data / the end request, 0 = 10 s */
+} st_download_t;
+
+typedef struct {
+    uint32_t abort_code;      /* 0 = ok (or aborted by the client), else the abort code of the node, 1 = no answer */
+    bool client_aborted;
+    uint32_t sent;            /* bytes confirmed by the node */
+    uint32_t crc32;           /* CRC-32 over the bytes sent (the same as zlib.crc32) */
+    int64_t duration_us;
+    int max_heartbeat_gap_ms; /* largest gap between two heartbeats during the transfer, and the end of it */
+    uint32_t heartbeats;
+} st_download_result_t;
+
+/* The length of the app image at address (checked as the IDF bootloader does), at most max_size bytes behind it */
+bool st_source_from_flash(uint32_t address, uint32_t max_size, st_source_t *src);
+void st_sdo_download(uint16_t index, uint8_t sub, const st_download_t *dl, st_download_result_t *res);
+/* CRC-32 over the whole image, 0 if it cannot be read */
+uint32_t st_source_crc32(const st_source_t *src);
+
 #ifdef __cplusplus
 }
 #endif
