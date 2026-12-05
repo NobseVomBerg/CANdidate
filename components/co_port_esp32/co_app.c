@@ -14,6 +14,7 @@
 
 #include "OD.h"
 #include "co_lss.h"
+#include "co_store.h"
 #include "persist.h"
 #include "version.h"
 
@@ -173,6 +174,7 @@ esp_err_t co_app_start(const co_app_config_t *cfg)
         ESP_LOGE(TAG, "CO_new: out of memory");
         return ESP_ERR_NO_MEM;
     }
+    co_store_init(s_co);
     ESP_LOGI(TAG, "CANopenNode objects: %lu bytes", (unsigned long)heap_used);
 
     s_pending_node_id = persist_get_node_id();

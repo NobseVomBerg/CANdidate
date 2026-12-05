@@ -39,6 +39,8 @@ Two ODs: `bootloader_app/od/candidate_bl.xdd` and `firmware/od/candidate_fw.xdd`
 | 0x1008 | Device name | x | x | `CANdidate BL` / `CANdidate FW` |
 | 0x1009 | Hardware version | x | x | from `hw_variant` |
 | 0x100A | Software version | x | x | from the app descriptor |
+| 0x1010:01 | Store parameters | x | x | see below |
+| 0x1011:01 | Restore default parameters | x | x | see below |
 | 0x1014 | COB-ID EMCY | x | x | |
 | 0x1015 | Inhibit time EMCY | – | x | |
 | 0x1017 | Producer heartbeat time | x | x | default 1000 ms |
@@ -51,9 +53,8 @@ Two ODs: `bootloader_app/od/candidate_bl.xdd` and `firmware/od/candidate_fw.xdd`
 | 0x1F56:01 | Program software identification | x | x | `fw_crc` |
 | 0x1F57:01 | Flash status identification | x | – | see below |
 | 0x2000 | Device info | x | x | see below |
+| 0x2100 | Fault injection | – | x | see below |
 | 0x6200:01 | Write output 8-bit | – | x | bit 0 = LED, rw |
-
-Added in M6: 0x1010 / 0x1011 (store / restore) and the fault-injection objects.
 
 ### 0x1F51 Program control (u8)
 
@@ -83,6 +84,29 @@ module; CiA 302-3 itself was not available.
 | 02 | BL version | u32 (revision coding) |
 | 03 | FW version | u32, 0 if no valid FW |
 | 04 | Running app | u8: 1 = FW, 2 = BL |
+
+### 0x1010 / 0x1011 Store and restore (u32, sub 01 only)
+
+- 0x1010:01 = 0x65766173 ("save") stores the communication parameters of the
+  running app: 0x1014, 0x1015, 0x1017 and the PDO parameters. They are loaded
+  at every start. Node-ID, bitrate and LED state are persistent without it.
+- 0x1011:01 = 0x64616F6C ("load") erases all stored settings of both apps,
+  also node-ID, bitrate and LED state. Defaults apply after the next reset.
+- Another value is answered with abort 0x08000020. Both read 1.
+- An update keeps the stored parameters unless it changes the set of
+  communication objects ([architecture.md](architecture.md) §4).
+
+### 0x2100 Fault injection (FW, record)
+
+For testing a master or the Bench. Nothing is stored; a communication reset
+clears all of it.
+
+| Sub | Name | Type | Effect |
+|---|---|---|---|
+| 01 | Trigger emergency | u16 rw | write code ≠ 0: EMCY with that code, error register bit 7 set. Write 0: EMCY 0x0000, bit cleared. Read: active code |
+| 02 | Heartbeat pause | u16 rw | ms without heartbeat, then a heartbeat at once and the normal period. Read: ms left |
+| 03 | SDO delay | u16 rw | ms every SDO request waits before the server sees it, 0..10000. All reception waits meanwhile: not for block transfers |
+| 04 | Bus-off | u8 rw | write 1: the node goes bus-off at its next frame, at the latest the next heartbeat. No effect if it sends nothing for 2 s. Reads 0 |
 
 ## LED behaviour
 

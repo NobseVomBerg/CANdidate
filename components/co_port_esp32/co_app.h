@@ -26,6 +26,13 @@ CO_t *co_app_get(void);
 /* True for the bitrates twai_new_node_onchip accepts on this chip (the LSS bit rate check uses it) */
 bool co_port_bitrate_supported(uint16_t kbit);
 
+/* Fault injection (firmware/main/app_fault.c). The RX dispatch task sleeps ms before it hands a frame with this
+ * identifier to the stack (0 = off); all reception waits meanwhile. */
+void co_port_set_rx_delay(uint16_t ident, uint16_t ms);
+/* Ties the TWAI RX signal to recessive: the next transmitted frame ends in bit errors and bus-off. The driver
+ * reconnects RX when it handles the bus-off, or after 2 s if the node sent nothing. */
+void co_port_force_bus_off(void);
+
 #if CONFIG_CANDIDATE_CAN_SELF_TEST
 /* Self-test hooks of the driver. The tap is called from the RX dispatch task for every received
  * frame (11-bit ID, bit 11 = RTR), before CANopenNode sees it. */

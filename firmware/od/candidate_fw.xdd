@@ -49,11 +49,11 @@
             <UDINT />
           </q1:array>
           <q1:array name="Store parameters" uniqueID="UID_ARR_1010">
-            <q1:subrange lowerLimit="0" upperLimit="4" />
+            <q1:subrange lowerLimit="0" upperLimit="1" />
             <UDINT />
           </q1:array>
           <q1:array name="Restore default parameters" uniqueID="UID_ARR_1011">
-            <q1:subrange lowerLimit="0" upperLimit="4" />
+            <q1:subrange lowerLimit="0" upperLimit="1" />
             <UDINT />
           </q1:array>
           <q1:array name="Consumer heartbeat time" uniqueID="UID_ARR_1016">
@@ -645,6 +645,23 @@
               <USINT />
             </q1:varDeclaration>
           </q1:struct>
+          <q1:struct name="Fault injection" uniqueID="UID_REC_2100">
+            <q1:varDeclaration name="Highest sub-index supported" uniqueID="UID_RECSUB_210000">
+              <USINT />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="Trigger emergency" uniqueID="UID_RECSUB_210001">
+              <UINT />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="Heartbeat pause" uniqueID="UID_RECSUB_210002">
+              <UINT />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="SDO delay" uniqueID="UID_RECSUB_210003">
+              <UINT />
+            </q1:varDeclaration>
+            <q1:varDeclaration name="Bus-off" uniqueID="UID_RECSUB_210004">
+              <USINT />
+            </q1:varDeclaration>
+          </q1:struct>
           <q1:array name="Program control" uniqueID="UID_ARR_1F51">
             <q1:subrange lowerLimit="0" upperLimit="1" />
             <USINT />
@@ -823,30 +840,14 @@
 * Writing value 0x65766173 ('s','a','v','e' from LSB to MSB) stores corresponding data.</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_ARR_1010" />
             <q1:property name="CO_countLabel" value="STORAGE" />
-            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_101000">
             <label lang="en">Highest sub-index supported</label>
             <USINT />
-            <q1:defaultValue value="0x04" />
+            <q1:defaultValue value="0x01" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_101001" access="readWrite">
             <label lang="en">Save all parameters</label>
-            <UDINT />
-            <q1:defaultValue value="0x00000001" />
-          </q1:parameter>
-          <q1:parameter uniqueID="UID_SUB_101002" access="readWrite">
-            <label lang="en">Save communication parameters</label>
-            <UDINT />
-            <q1:defaultValue value="0x00000001" />
-          </q1:parameter>
-          <q1:parameter uniqueID="UID_SUB_101003" access="readWrite">
-            <label lang="en">Save application parameters</label>
-            <UDINT />
-            <q1:defaultValue value="0x00000001" />
-          </q1:parameter>
-          <q1:parameter uniqueID="UID_SUB_101004" access="readWrite">
-            <label lang="en">Save manufacturer defined parameters</label>
             <UDINT />
             <q1:defaultValue value="0x00000001" />
           </q1:parameter>
@@ -856,30 +857,14 @@
   * bit 0: If set, CANopen device restores parameters
 * Writing value 0x64616F6C ('l','o','a','d' from LSB to MSB) restores corresponding data.</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_ARR_1011" />
-            <q1:property name="CO_disabled" value="true" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_101100">
             <label lang="en">Highest sub-index supported</label>
             <USINT />
-            <q1:defaultValue value="0x04" />
+            <q1:defaultValue value="0x01" />
           </q1:parameter>
           <q1:parameter uniqueID="UID_SUB_101101" access="readWrite">
             <label lang="en">Restore all default parameters</label>
-            <UDINT />
-            <q1:defaultValue value="0x00000001" />
-          </q1:parameter>
-          <q1:parameter uniqueID="UID_SUB_101102" access="readWrite">
-            <label lang="en">Restore communication default parameters</label>
-            <UDINT />
-            <q1:defaultValue value="0x00000001" />
-          </q1:parameter>
-          <q1:parameter uniqueID="UID_SUB_101103" access="readWrite">
-            <label lang="en">Restore application default parameters</label>
-            <UDINT />
-            <q1:defaultValue value="0x00000001" />
-          </q1:parameter>
-          <q1:parameter uniqueID="UID_SUB_101104" access="readWrite">
-            <label lang="en">Restore manufacturer defined default parameters</label>
             <UDINT />
             <q1:defaultValue value="0x00000001" />
           </q1:parameter>
@@ -2353,6 +2338,35 @@
             <USINT />
             <q1:defaultValue value="0x01" />
           </q1:parameter>
+          <q1:parameter uniqueID="UID_OBJ_2100">
+            <description lang="en">Fault injection (never stored, a communication reset clears it). 1: EMCY with this code (error register bit 7), 0 clears it. 2: heartbeat pause in ms. 3: ms every SDO request waits (0..10000). 4: write 1 = bus-off 100 ms later.</description>
+            <q1:dataTypeIDRef uniqueIDRef="UID_REC_2100" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_210000">
+            <label lang="en">Highest sub-index supported</label>
+            <USINT />
+            <q1:defaultValue value="0x04" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_210001" access="readWrite">
+            <label lang="en">Trigger emergency</label>
+            <UINT />
+            <q1:defaultValue value="0x0000" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_210002" access="readWrite">
+            <label lang="en">Heartbeat pause</label>
+            <UINT />
+            <q1:defaultValue value="0x0000" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_210003" access="readWrite">
+            <label lang="en">SDO delay</label>
+            <UINT />
+            <q1:defaultValue value="0x0000" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_210004" access="readWrite">
+            <label lang="en">Bus-off</label>
+            <USINT />
+            <q1:defaultValue value="0x00" />
+          </q1:parameter>
           <q1:parameter uniqueID="UID_OBJ_6200">
             <description lang="en">CiA 401 write output 8-bit. Sub-index 1: bit 0 = LED.</description>
             <q1:dataTypeIDRef uniqueIDRef="UID_ARR_6200" />
@@ -2445,19 +2459,13 @@
           <CANopenObject index="100A" name="Manufacturer software version" objectType="7" PDOmapping="no" uniqueIDRef="UID_OBJ_100A" />
           <CANopenObject index="100C" name="Guard time" objectType="7" PDOmapping="no" uniqueIDRef="UID_OBJ_100C" />
           <CANopenObject index="100D" name="Life time factor" objectType="7" PDOmapping="no" uniqueIDRef="UID_OBJ_100D" />
-          <CANopenObject index="1010" name="Store parameters" objectType="8" uniqueIDRef="UID_OBJ_1010" subNumber="5">
+          <CANopenObject index="1010" name="Store parameters" objectType="8" uniqueIDRef="UID_OBJ_1010" subNumber="2">
             <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_101000" />
             <CANopenSubObject subIndex="01" name="Save all parameters" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_101001" />
-            <CANopenSubObject subIndex="02" name="Save communication parameters" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_101002" />
-            <CANopenSubObject subIndex="03" name="Save application parameters" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_101003" />
-            <CANopenSubObject subIndex="04" name="Save manufacturer defined parameters" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_101004" />
           </CANopenObject>
-          <CANopenObject index="1011" name="Restore default parameters" objectType="8" uniqueIDRef="UID_OBJ_1011" subNumber="5">
+          <CANopenObject index="1011" name="Restore default parameters" objectType="8" uniqueIDRef="UID_OBJ_1011" subNumber="2">
             <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_101100" />
             <CANopenSubObject subIndex="01" name="Restore all default parameters" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_101101" />
-            <CANopenSubObject subIndex="02" name="Restore communication default parameters" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_101102" />
-            <CANopenSubObject subIndex="03" name="Restore application default parameters" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_101103" />
-            <CANopenSubObject subIndex="04" name="Restore manufacturer defined default parameters" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_101104" />
           </CANopenObject>
           <CANopenObject index="1012" name="COB-ID time stamp object" objectType="7" PDOmapping="no" uniqueIDRef="UID_OBJ_1012" />
           <CANopenObject index="1013" name="High resolution time stamp" objectType="7" PDOmapping="optional" uniqueIDRef="UID_OBJ_1013" />
@@ -2740,6 +2748,13 @@
             <CANopenSubObject subIndex="02" name="BL version" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_200002" />
             <CANopenSubObject subIndex="03" name="FW version" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_200003" />
             <CANopenSubObject subIndex="04" name="Running app" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_200004" />
+          </CANopenObject>
+          <CANopenObject index="2100" name="Fault injection" objectType="9" uniqueIDRef="UID_OBJ_2100" subNumber="5">
+            <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_210000" />
+            <CANopenSubObject subIndex="01" name="Trigger emergency" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_210001" />
+            <CANopenSubObject subIndex="02" name="Heartbeat pause" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_210002" />
+            <CANopenSubObject subIndex="03" name="SDO delay" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_210003" />
+            <CANopenSubObject subIndex="04" name="Bus-off" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_210004" />
           </CANopenObject>
           <CANopenObject index="6200" name="Write output 8-bit" objectType="8" uniqueIDRef="UID_OBJ_6200" subNumber="2">
             <CANopenSubObject subIndex="00" name="Number of output groups" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_620000" />

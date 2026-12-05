@@ -17,7 +17,7 @@ extern "C" {
 #endif
 
 /* Stack configuration (defaults and flags: CANopenNode 301/CO_config.h).
- * Enabled: LSS slave, SDO block transfer. Disabled: SDO client, LSS master, gateway, trace, storage, and (OD of the
+ * Enabled: LSS slave, SDO block transfer, storage (0x1010/0x1011). Disabled: SDO client, LSS master, gateway, trace, and (OD of the
  * app has none of them) SYNC, TIME and the heartbeat consumer. PDO and EM: co_config_app.h of the app. */
 #define CO_CONFIG_SDO_SRV                                                                                              \
     (CO_CONFIG_SDO_SRV_SEGMENTED | CO_CONFIG_SDO_SRV_BLOCK | CO_CONFIG_GLOBAL_FLAG_CALLBACK_PRE                        \
@@ -28,7 +28,7 @@ extern "C" {
 #define CO_CONFIG_LSS                 (CO_CONFIG_LSS_SLAVE | CO_CONFIG_GLOBAL_FLAG_CALLBACK_PRE)
 #define CO_CONFIG_GTW                 (0)
 #define CO_CONFIG_TRACE               (0)
-#define CO_CONFIG_STORAGE             (0)
+#define CO_CONFIG_STORAGE             (CO_CONFIG_STORAGE_ENABLE)
 #define CO_CONFIG_SYNC                (0)
 #define CO_CONFIG_TIME                (0)
 #define CO_CONFIG_HB_CONS             (0)
@@ -88,6 +88,14 @@ typedef struct {
     uint32_t errOld;
     bool_t txOverflowSeen; /* CO_CAN_ERRTX_OVERFLOW was seen by CO_CANmodule_process() */
 } CO_CANmodule_t;
+
+/* Data storage object for one entry (co_store.c) */
+typedef struct {
+    void* addr;
+    size_t len;
+    uint8_t subIndexOD;
+    uint8_t attr;
+} CO_storage_entry_t;
 
 /* Creates the locks, the RX queue and the dispatch task. Called by CO_CANmodule_init() and co_app_start(). */
 void co_port_init(void);

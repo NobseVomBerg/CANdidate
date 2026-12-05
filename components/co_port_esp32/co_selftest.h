@@ -52,6 +52,7 @@ void st_queue_reset(void);
 uint32_t st_sdo_read_u32(uint16_t index, uint8_t sub, uint32_t *value);
 uint32_t st_sdo_write_u8(uint16_t index, uint8_t sub, uint8_t value);
 uint32_t st_sdo_write_u16(uint16_t index, uint8_t sub, uint16_t value);
+uint32_t st_sdo_write_u32(uint16_t index, uint8_t sub, uint32_t value);
 int st_sdo_read_string(uint16_t index, uint8_t sub, char *out, size_t out_size); /* length or -1 */
 
 /* LSS master request; with reply != NULL the answer with the same command specifier is awaited. */

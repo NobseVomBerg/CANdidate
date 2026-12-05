@@ -125,17 +125,19 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [OptionalObjects]
-SupportedObjects=10
+SupportedObjects=12
 1=0x1008
 2=0x1009
 3=0x100A
-4=0x1014
-5=0x1017
-6=0x1200
-7=0x1F50
-8=0x1F51
-9=0x1F56
-10=0x1F57
+4=0x1010
+5=0x1011
+6=0x1014
+7=0x1017
+8=0x1200
+9=0x1F50
+10=0x1F51
+11=0x1F56
+12=0x1F57
 
 [1008]
 ParameterName=Manufacturer device name
@@ -162,6 +164,54 @@ ObjectType=0x7
 DataType=0x0009
 AccessType=ro
 DefaultValue=00000000000
+PDOMapping=0
+
+[1010]
+ParameterName=Store parameters
+ObjectType=0x8
+;StorageLocation=RAM
+SubNumber=0x2
+
+[1010sub0]
+ParameterName=Highest sub-index supported
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0005
+AccessType=ro
+DefaultValue=0x01
+PDOMapping=0
+
+[1010sub1]
+ParameterName=Save all parameters
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0007
+AccessType=rw
+DefaultValue=0x00000001
+PDOMapping=0
+
+[1011]
+ParameterName=Restore default parameters
+ObjectType=0x8
+;StorageLocation=RAM
+SubNumber=0x2
+
+[1011sub0]
+ParameterName=Highest sub-index supported
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0005
+AccessType=ro
+DefaultValue=0x01
+PDOMapping=0
+
+[1011sub1]
+ParameterName=Restore all default parameters
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0007
+AccessType=rw
+DefaultValue=0x00000001
 PDOMapping=0
 
 [1014]

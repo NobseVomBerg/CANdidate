@@ -12,6 +12,9 @@
 
 #include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_rom_gpio.h"
+#include "esp_timer.h"
+#include "soc/gpio_sig_map.h"
 #include "esp_twai.h"
 #include "esp_twai_onchip.h"
 
@@ -23,6 +26,7 @@
 #define DISPATCH_TASK_PRIO 7
 #define DISPATCH_TASK_STACK 3072
 #define RAW_SLOTS 16
+#define FORCED_BUS_OFF_TIMEOUT_US 2000000
 
 static const char *TAG = "co_port";
 
@@ -43,6 +47,14 @@ static SemaphoreHandle_t s_rx_mutex; /* dispatch vs. re-initialisation */
 static SemaphoreHandle_t s_od_mutex; /* recursive */
 static portMUX_TYPE s_emcy_mux = portMUX_INITIALIZER_UNLOCKED;
 static volatile uint32_t s_rx_overflow;
+static volatile uint16_t s_rx_delay_ident; /* fault injection: frames with this identifier wait before the stack sees them */
+static volatile uint16_t s_rx_delay_ms;
+static volatile bool s_rx_forced_recessive; /* fault injection: the TWAI RX signal is tied to recessive */
+static volatile int64_t s_rx_forced_until_us; /* reconnect then if no frame was sent, so no bus-off came */
+/* A bus-off happened. The EMCY for it can only leave after the recovery, so CO_CANmodule_process() reports the bus-off
+ * once the node is active again (s_bus_off_reported: reported to the stack, cleared with the next poll). */
+static volatile bool s_bus_off_pending;
+static bool s_bus_off_reported;
 
 #if CONFIG_CANDIDATE_CAN_SELF_TEST
 static co_port_rx_tap_t s_tap;
@@ -112,6 +124,7 @@ static bool IRAM_ATTR on_state_change(twai_node_handle_t node, const twai_state_
     BaseType_t woken = pdFALSE;
 
     if (edata->new_sta == TWAI_ERROR_BUS_OFF) {
+        s_bus_off_pending = true;
         rx_item_t item = {.bus_off = 1};
         xQueueSendFromISR(s_rx_queue, &item, &woken);
     }
@@ -131,6 +144,10 @@ static void dispatch_frame(const rx_item_t *item)
         s_tap(item->ident, item->dlc, item->data);
     }
 #endif
+    uint16_t delay_ms = s_rx_delay_ms;
+    if (delay_ms > 0 && item->ident == s_rx_delay_ident) {
+        vTaskDelay(pdMS_TO_TICKS(delay_ms)); /* all reception waits, the RX mutex is held */
+    }
     if (m == NULL || !m->CANnormal) {
         return;
     }
@@ -143,6 +160,29 @@ static void dispatch_frame(const rx_item_t *item)
     }
 }
 
+/* The IDF driver connects the pad of the RX pin to the TWAI RX signal at node creation (gpio_matrix_input). */
+static void restore_rx_signal(void)
+{
+    if (s_rx_forced_recessive) {
+        esp_rom_gpio_connect_in_signal(BOARD_PIN_CAN_RX, TWAI_RX_IDX, false);
+        s_rx_forced_recessive = false;
+    }
+}
+
+void co_port_set_rx_delay(uint16_t ident, uint16_t ms)
+{
+    s_rx_delay_ms = 0; /* ident first, then the delay, so that the dispatch task never sees a half-set pair */
+    s_rx_delay_ident = ident;
+    s_rx_delay_ms = ms;
+}
+
+void co_port_force_bus_off(void)
+{
+    s_rx_forced_until_us = esp_timer_get_time() + FORCED_BUS_OFF_TIMEOUT_US;
+    esp_rom_gpio_connect_in_signal(GPIO_MATRIX_CONST_ONE_INPUT, TWAI_RX_IDX, false);
+    s_rx_forced_recessive = true;
+}
+
 static void dispatch_task(void *arg)
 {
     for (;;) {
@@ -152,6 +192,7 @@ static void dispatch_task(void *arg)
         }
         xSemaphoreTake(s_rx_mutex, portMAX_DELAY);
         if (item.bus_off) {
+            restore_rx_signal();
             if (s_running && s_node != NULL) {
                 esp_err_t err = twai_node_recover(s_node);
                 if (err != ESP_OK) {
@@ -214,6 +255,7 @@ void CO_CANmodule_disable(CO_CANmodule_t *CANmodule)
     }
     xSemaphoreTake(s_rx_mutex, portMAX_DELAY);
     xSemaphoreTake(s_send_mutex, portMAX_DELAY);
+    restore_rx_signal();
     if (CANmodule != NULL) {
         CANmodule->CANnormal = false;
     }
@@ -257,6 +299,8 @@ CO_ReturnError_t CO_CANmodule_init(CO_CANmodule_t *CANmodule, void *CANptr, CO_C
     CANmodule->errOld = 0U;
     CANmodule->txOverflowSeen = false;
     s_rx_overflow = 0;
+    s_bus_off_pending = false;
+    s_bus_off_reported = false;
 
     for (uint16_t i = 0U; i < rxSize; i++) {
         rxArray[i].ident = 0U;
@@ -386,9 +430,25 @@ void CO_CANmodule_process(CO_CANmodule_t *CANmodule)
     uint16_t overflow = s_rx_overflow != 0 ? 1 : 0;
     twai_node_status_t status;
 
+    if (s_rx_forced_recessive && esp_timer_get_time() > s_rx_forced_until_us) {
+        /* a node that sends nothing (heartbeat off) never gets bus-off and would stay deaf */
+        restore_rx_signal();
+    }
     if (s_node != NULL && twai_node_get_info(s_node, &status, NULL) == ESP_OK) {
         rxErrors = status.rx_error_count;
         txErrors = (status.state == TWAI_ERROR_BUS_OFF) ? 256 : status.tx_error_count;
+        if (s_bus_off_pending) {
+            if (status.state == TWAI_ERROR_BUS_OFF) {
+                txErrors = 255; /* not reported while the node cannot send */
+                s_bus_off_reported = false; /* a second bus-off right after the recovery is reported again */
+            } else if (!s_bus_off_reported) {
+                txErrors = 256;
+                s_bus_off_reported = true;
+            } else {
+                s_bus_off_pending = false;
+                s_bus_off_reported = false;
+            }
+        }
     }
 
     uint32_t err = ((uint32_t)txErrors << 16) | ((uint32_t)rxErrors << 8) | overflow;

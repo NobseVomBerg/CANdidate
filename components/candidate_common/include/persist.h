@@ -2,6 +2,7 @@
 
 /* The only NVS access in the project (architecture.md section 4). */
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "esp_err.h"
@@ -23,6 +24,12 @@ uint16_t persist_get_bitrate_kbit(void);
 esp_err_t persist_set_bitrate_kbit(uint16_t kbit);
 uint8_t persist_get_led_state(void);
 esp_err_t persist_set_led_state(uint8_t state);
+
+/* Blob in namespace cfg (the OD block of co_store). get: ESP_OK only if a blob of exactly len bytes exists. */
+esp_err_t persist_set_block(const char *key, const void *data, size_t len);
+esp_err_t persist_get_block(const char *key, void *data, size_t len);
+/* Erases the whole namespace cfg (node-ID, bitrate, LED state, OD blocks). Not fctry, not upd. */
+esp_err_t persist_erase_cfg(void);
 
 /* Update state (namespace upd): written by the BL. fw_state: 0 = none, 1 = valid, 2 = invalid (fwstate.h). */
 uint32_t persist_get_fw_crc(void);

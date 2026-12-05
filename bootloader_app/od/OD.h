@@ -35,6 +35,7 @@
 *******************************************************************************/
 #define OD_CNT_NMT 1
 #define OD_CNT_EM 1
+#define OD_CNT_STORAGE 1
 #define OD_CNT_EM_PROD 1
 #define OD_CNT_HB_PROD 1
 #define OD_CNT_SDO_SRV 1
@@ -43,6 +44,8 @@
 /*******************************************************************************
     Sizes of OD arrays
 *******************************************************************************/
+#define OD_CNT_ARR_1010 1
+#define OD_CNT_ARR_1011 1
 #define OD_CNT_ARR_1F50 1
 #define OD_CNT_ARR_1F51 1
 #define OD_CNT_ARR_1F56 1
@@ -70,6 +73,10 @@ typedef struct {
 
 typedef struct {
     uint8_t x1001_errorRegister;
+    uint8_t x1010_storeParameters_sub0;
+    uint32_t x1010_storeParameters[OD_CNT_ARR_1010];
+    uint8_t x1011_restoreDefaultParameters_sub0;
+    uint32_t x1011_restoreDefaultParameters[OD_CNT_ARR_1011];
     struct {
         uint8_t highestSub_indexSupported;
         uint32_t COB_IDClientToServerRx;
@@ -115,15 +122,17 @@ extern OD_ATTR_OD OD_t *OD;
 #define OD_ENTRY_H1008 &OD->list[2]
 #define OD_ENTRY_H1009 &OD->list[3]
 #define OD_ENTRY_H100A &OD->list[4]
-#define OD_ENTRY_H1014 &OD->list[5]
-#define OD_ENTRY_H1017 &OD->list[6]
-#define OD_ENTRY_H1018 &OD->list[7]
-#define OD_ENTRY_H1200 &OD->list[8]
-#define OD_ENTRY_H1F50 &OD->list[9]
-#define OD_ENTRY_H1F51 &OD->list[10]
-#define OD_ENTRY_H1F56 &OD->list[11]
-#define OD_ENTRY_H1F57 &OD->list[12]
-#define OD_ENTRY_H2000 &OD->list[13]
+#define OD_ENTRY_H1010 &OD->list[5]
+#define OD_ENTRY_H1011 &OD->list[6]
+#define OD_ENTRY_H1014 &OD->list[7]
+#define OD_ENTRY_H1017 &OD->list[8]
+#define OD_ENTRY_H1018 &OD->list[9]
+#define OD_ENTRY_H1200 &OD->list[10]
+#define OD_ENTRY_H1F50 &OD->list[11]
+#define OD_ENTRY_H1F51 &OD->list[12]
+#define OD_ENTRY_H1F56 &OD->list[13]
+#define OD_ENTRY_H1F57 &OD->list[14]
+#define OD_ENTRY_H2000 &OD->list[15]
 
 
 /*******************************************************************************
@@ -134,15 +143,17 @@ extern OD_ATTR_OD OD_t *OD;
 #define OD_ENTRY_H1008_manufacturerDeviceName &OD->list[2]
 #define OD_ENTRY_H1009_manufacturerHardwareVersion &OD->list[3]
 #define OD_ENTRY_H100A_manufacturerSoftwareVersion &OD->list[4]
-#define OD_ENTRY_H1014_COB_ID_EMCY &OD->list[5]
-#define OD_ENTRY_H1017_producerHeartbeatTime &OD->list[6]
-#define OD_ENTRY_H1018_identity &OD->list[7]
-#define OD_ENTRY_H1200_SDOServerParameter &OD->list[8]
-#define OD_ENTRY_H1F50_programData &OD->list[9]
-#define OD_ENTRY_H1F51_programControl &OD->list[10]
-#define OD_ENTRY_H1F56_programSoftwareIdentification &OD->list[11]
-#define OD_ENTRY_H1F57_flashStatusIdentification &OD->list[12]
-#define OD_ENTRY_H2000_deviceInfo &OD->list[13]
+#define OD_ENTRY_H1010_storeParameters &OD->list[5]
+#define OD_ENTRY_H1011_restoreDefaultParameters &OD->list[6]
+#define OD_ENTRY_H1014_COB_ID_EMCY &OD->list[7]
+#define OD_ENTRY_H1017_producerHeartbeatTime &OD->list[8]
+#define OD_ENTRY_H1018_identity &OD->list[9]
+#define OD_ENTRY_H1200_SDOServerParameter &OD->list[10]
+#define OD_ENTRY_H1F50_programData &OD->list[11]
+#define OD_ENTRY_H1F51_programControl &OD->list[12]
+#define OD_ENTRY_H1F56_programSoftwareIdentification &OD->list[13]
+#define OD_ENTRY_H1F57_flashStatusIdentification &OD->list[14]
+#define OD_ENTRY_H2000_deviceInfo &OD->list[15]
 
 
 /*******************************************************************************

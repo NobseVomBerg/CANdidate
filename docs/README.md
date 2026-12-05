@@ -29,7 +29,7 @@ recreated from them: read only what the task needs.
 | [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | self test done; recovery pin and Bench test open |
 | [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | self test done; `update.py` on a real bus open |
 | [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | open |
-| [M6](milestones/M6-template.md) | Store/restore, fault injection, CI, module template | open |
+| [M6](milestones/M6-template.md) | Store/restore, fault injection, CI, module template | store/restore, fault injection, factory data: self test done; CI written; rollback, module, README open |
 
 Set the status to `in progress` / `done` in the same change that does the work.
 

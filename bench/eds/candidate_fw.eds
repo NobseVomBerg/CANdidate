@@ -125,22 +125,24 @@ DefaultValue=0x00000000
 PDOMapping=0
 
 [OptionalObjects]
-SupportedObjects=15
+SupportedObjects=17
 1=0x1003
 2=0x1008
 3=0x1009
 4=0x100A
-5=0x1014
-6=0x1015
-7=0x1017
-8=0x1200
-9=0x1400
-10=0x1600
-11=0x1800
-12=0x1A00
-13=0x1F51
-14=0x1F56
-15=0x6200
+5=0x1010
+6=0x1011
+7=0x1014
+8=0x1015
+9=0x1017
+10=0x1200
+11=0x1400
+12=0x1600
+13=0x1800
+14=0x1A00
+15=0x1F51
+16=0x1F56
+17=0x6200
 
 [1003]
 ParameterName=Pre-defined error field
@@ -326,6 +328,54 @@ ObjectType=0x7
 DataType=0x0009
 AccessType=ro
 DefaultValue=00000000000
+PDOMapping=0
+
+[1010]
+ParameterName=Store parameters
+ObjectType=0x8
+;StorageLocation=RAM
+SubNumber=0x2
+
+[1010sub0]
+ParameterName=Highest sub-index supported
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0005
+AccessType=ro
+DefaultValue=0x01
+PDOMapping=0
+
+[1010sub1]
+ParameterName=Save all parameters
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0007
+AccessType=rw
+DefaultValue=0x00000001
+PDOMapping=0
+
+[1011]
+ParameterName=Restore default parameters
+ObjectType=0x8
+;StorageLocation=RAM
+SubNumber=0x2
+
+[1011sub0]
+ParameterName=Highest sub-index supported
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0005
+AccessType=ro
+DefaultValue=0x01
+PDOMapping=0
+
+[1011sub1]
+ParameterName=Restore all default parameters
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0007
+AccessType=rw
+DefaultValue=0x00000001
 PDOMapping=0
 
 [1014]
@@ -737,8 +787,9 @@ DefaultValue=0x00
 PDOMapping=1
 
 [ManufacturerObjects]
-SupportedObjects=1
+SupportedObjects=2
 1=0x2000
+2=0x2100
 
 [2000]
 ParameterName=Device info
@@ -789,5 +840,56 @@ ObjectType=0x7
 DataType=0x0005
 AccessType=ro
 DefaultValue=0x01
+PDOMapping=0
+
+[2100]
+ParameterName=Fault injection
+ObjectType=0x9
+;StorageLocation=RAM
+SubNumber=0x5
+
+[2100sub0]
+ParameterName=Highest sub-index supported
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0005
+AccessType=ro
+DefaultValue=0x04
+PDOMapping=0
+
+[2100sub1]
+ParameterName=Trigger emergency
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0006
+AccessType=rw
+DefaultValue=0x0000
+PDOMapping=0
+
+[2100sub2]
+ParameterName=Heartbeat pause
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0006
+AccessType=rw
+DefaultValue=0x0000
+PDOMapping=0
+
+[2100sub3]
+ParameterName=SDO delay
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0006
+AccessType=rw
+DefaultValue=0x0000
+PDOMapping=0
+
+[2100sub4]
+ParameterName=Bus-off
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0005
+AccessType=rw
+DefaultValue=0x00
 PDOMapping=0
 

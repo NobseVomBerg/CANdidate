@@ -79,10 +79,18 @@ in BL and FW).
 | `nvs` / `cfg` | `node_id` | u8 | 0x10 | LSS store |
 | `nvs` / `cfg` | `bitrate` | u16 (kbit/s) | 500 | LSS store |
 | `nvs` / `cfg` | `led_state` | u8 | 0 | FW, on change |
+| `nvs` / `cfg` | `od_fw`, `od_bl` | blob | none | 0x1010 "save" of that app |
 | `nvs` / `upd` | `fw_crc` | u32 | 0 | BL, after download |
 | `nvs` / `upd` | `fw_state` | u8 | 0 = none | BL (1 = valid, 2 = invalid) |
 
 - A missing `fctry` partition or key is not an error: the default applies.
+  `tools/make_fctry.py` builds the image, `flash_all.py --fctry` writes it.
+- `od_fw` / `od_bl`: the `OD_PERSIST_COMM` structure of the app behind a
+  header (layout number, length). The layout number is a CRC-32 of the
+  structure definition, written by `tools/od_export.py`; a block with another
+  layout or length is ignored. It is loaded before anything else writes OD
+  values.
+- 0x1011 "load" erases the whole namespace `cfg`, not `upd` and not `fctry`.
 - BL and FW version are not stored. They are read from the image headers
   (`esp_app_desc_t`) of `factory` and `ota_0`.
 - `led_state` is written at most once per 2 s after the last change (flash
@@ -106,7 +114,11 @@ in BL and FW).
 - Measured in M1: no frame is lost while NVS is written (200 of 200).
 - Tasks: mainline (`CO_process`, 1 ms tick source), realtime 1 ms
   (SYNC/RPDO/TPDO), RX dispatch.
-- Bus-off: automatic recovery, reported through the emergency object.
+- Bus-off: the driver starts the recovery at once. The stack is told about
+  the bus-off only when the node is active again, because no frame can leave
+  before: EMCY 0x8140, then EMCY 0x0000. The communication error switches the
+  node to pre-operational; the master starts it again. Verified in the self
+  test with a provoked bus-off (0x2100:04), not yet on a real bus.
 - TX overflow is cleared as in the fork's fix (not only when an error counter
   changes).
 - Pins, bitrate and node-ID never come from constants in code: pins from the

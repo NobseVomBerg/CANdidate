@@ -9,7 +9,9 @@
  *   3  checks the final state, then the FW side of 0x1F51; 0x1F51 = 0 leads to the BL (stage 4)
  *   6  FW started by the BL; restart
  *   7  still the FW; 0x1F51 = 0 leads to the BL (stage 8)
- *  12  the FW that the BL received by SDO (M4, step 33); end of the run
+ *  12  the FW that the BL received by SDO (M4, step 33), then M6 steps 34 to 38 (fault injection, save)
+ *  13  step 39: saved parameters are back, "load" (restore defaults)
+ *  14  step 40: defaults restored; end of the run
  */
 
 #include "sdkconfig.h"
@@ -377,6 +379,155 @@ static void step_fw_after_download(void)
               (unsigned long)want_crc);
 }
 
+/* 34: emergency by fault injection 0x2100:01 */
+static void step_fault_emergency(void)
+{
+    uint8_t node = st_node_id();
+    st_frame_t f = {0};
+    uint32_t reg = 0, hist = 0, reg2 = 0xFF;
+    bool wr = st_sdo_write_u16(0x2100, 1, 0xFF10) == 0;
+    bool emcy = wr && st_wait_frame(0x080 + node, 3, -1, 1000, &f);
+    bool frame_ok = emcy && f.data[0] == 0x10 && f.data[1] == 0xFF && (f.data[2] & 0x80);
+    bool read_ok = st_sdo_read_u32(0x1001, 0, &reg) == 0 && (reg & 0x80) && st_sdo_read_u32(0x1003, 1, &hist) == 0
+                   && (hist & 0xFFFF) == 0xFF10;
+    bool wr0 = st_sdo_write_u16(0x2100, 1, 0) == 0;
+    bool emcy0 = wr0 && st_wait_frame(0x080 + node, 3, -1, 1000, &f);
+    bool clear_ok = emcy0 && f.data[0] == 0 && f.data[1] == 0 && st_sdo_read_u32(0x1001, 0, &reg2) == 0 && !(reg2 & 0x80);
+    st_report(34, "fault: emergency", frame_ok && read_ok && clear_ok,
+              "emcy=%d frame_ok=%d 0x1001=0x%02lx 0x1003:01=0x%08lx cleared: emcy=%d 0x1001=0x%02lx", emcy, frame_ok,
+              (unsigned long)reg, (unsigned long)hist, emcy0, (unsigned long)reg2);
+}
+
+/* 35: heartbeat pause 0x2100:02 */
+static void step_fault_heartbeat_pause(void)
+{
+    st_frame_t f = {0};
+    bool wr = st_sdo_write_u16(0x2100, 2, 2500) == 0;
+    int64_t t0 = esp_timer_get_time();
+    bool hb = wr && st_wait_frame(0x700 + st_node_id(), 1, -1, 5000, &f);
+    int first_ms = hb ? (int)((f.t_us - t0) / 1000) : -1;
+    int period = st_heartbeat_period_ms(3000);
+    st_report(35, "fault: heartbeat pause", wr && hb && st_near(first_ms, 2500) && st_near(period, 1000),
+              "first heartbeat after %d ms (want 2500), then period %d ms", first_ms, period);
+}
+
+static int timed_sdo_read(uint32_t *v, uint32_t *abort_code)
+{
+    int64_t t0 = esp_timer_get_time();
+    *abort_code = st_sdo_read_u32(0x1000, 0, v);
+    return (int)((esp_timer_get_time() - t0) / 1000);
+}
+
+/* 36: SDO delay 0x2100:03 */
+static void step_fault_sdo_delay(void)
+{
+    uint32_t v, ac;
+    int base = timed_sdo_read(&v, &ac);
+    bool base_ok = ac == 0 && base < 100;
+    uint32_t refused = st_sdo_write_u16(0x2100, 3, 10001);
+    bool set = st_sdo_write_u16(0x2100, 3, 200) == 0;
+    int slow = timed_sdo_read(&v, &ac);
+    bool slow_ok = set && ac == 0 && slow >= 200 && slow <= 400;
+    bool off = st_sdo_write_u16(0x2100, 3, 0) == 0;
+    int fast = timed_sdo_read(&v, &ac);
+    bool fast_ok = off && ac == 0 && fast < 100;
+    st_report(36, "fault: sdo delay", base_ok && refused == 0x06090031 && slow_ok && fast_ok,
+              "normal %d ms, 10001 refused=0x%08lx, delayed %d ms (want 200..400), off %d ms", base,
+              (unsigned long)refused, slow, fast);
+}
+
+/* 37: bus-off 0x2100:04. The test sends nothing while it waits. */
+static void step_fault_bus_off(void)
+{
+    uint8_t node = st_node_id();
+    bool wr = st_sdo_write_u8(0x2100, 4, 1) == 0;
+    int64_t t0 = esp_timer_get_time();
+    int64_t deadline = t0 + 5000000;
+    bool emcy = false, hb = false;
+    int emcy_ms = -1, state = -1;
+    st_frame_t f;
+
+    while (wr && !hb) {
+        int64_t left_ms = (deadline - esp_timer_get_time()) / 1000;
+        if (left_ms <= 0 || !st_next_frame((uint32_t)left_ms, &f)) {
+            break;
+        }
+        if (!emcy && f.id == 0x080 + node && f.dlc >= 2 && f.data[0] == 0x40 && f.data[1] == 0x81) {
+            emcy = true;
+            emcy_ms = (int)((f.t_us - t0) / 1000);
+        } else if (emcy && f.id == 0x700 + node && f.dlc >= 1) {
+            hb = true;
+            state = f.data[0];
+        }
+    }
+    uint32_t v = 0;
+    uint32_t ac = wr ? st_sdo_read_u32(0x1000, 0, &v) : 1;
+
+    /* A node that sends nothing gets no bus-off: the driver must reconnect RX after 2 s, or the node stays deaf. */
+    bool hb_off = st_sdo_write_u16(0x1017, 0, 0) == 0;
+    bool wr2 = st_sdo_write_u8(0x2100, 4, 1) == 0;
+    int64_t quiet_end = esp_timer_get_time() + 2600000;
+    bool emcy2 = false;
+    int frames = 0;
+
+    for (;;) {
+        int64_t left_ms = (quiet_end - esp_timer_get_time()) / 1000;
+        if (left_ms <= 0 || !st_next_frame((uint32_t)left_ms, &f)) {
+            break;
+        }
+        frames++;
+        if (f.id == 0x080 + node && f.dlc >= 2 && f.data[0] == 0x40 && f.data[1] == 0x81) {
+            emcy2 = true;
+        }
+    }
+    uint32_t ac2 = st_sdo_read_u32(0x1000, 0, &v);
+    bool hb_on = st_sdo_write_u16(0x1017, 0, 1000) == 0;
+
+    st_report(37, "fault: bus-off", wr && emcy && hb && ac == 0 && hb_off && wr2 && !emcy2 && ac2 == 0 && hb_on,
+              "emcy 0x8140 after %d ms, heartbeat after it: state 0x%02x, sdo read afterwards=0x%lx; without a "
+              "frame from the node: bus-off=%d frames=%d sdo read after 2.6 s=0x%lx",
+              emcy_ms, state, (unsigned long)ac, emcy2, frames, (unsigned long)ac2);
+}
+
+/* 38: save the parameters (0x1010), then restart */
+static void step_store_parameters(void)
+{
+    uint32_t bad = st_sdo_write_u32(0x1010, 1, 0x12345678);
+    bool hb = st_sdo_write_u16(0x1017, 0, 400) == 0;
+    bool led = st_sdo_write_u8(0x6200, 1, 1) == 0 && wait_stored_led(1, 5000);
+    uint32_t save = st_sdo_write_u32(0x1010, 1, 0x65766173);
+    st_report(38, "store parameters", bad == 0x08000020 && hb && led && save == 0,
+              "wrong signature=0x%08lx 0x1017=400:%d led stored:%d save=0x%lx", (unsigned long)bad, hb, led,
+              (unsigned long)save);
+}
+
+/* 39 (stage 13): the saved parameters are back, then "load" erases them */
+static void step_stored_parameters(void)
+{
+    uint32_t hb_time = 0;
+    bool boot = st_wait_bootup(st_node_id(), 3000);
+    int period = boot ? st_heartbeat_period_ms(3000) : -1;
+    bool ok = boot && st_near(period, 400) && st_sdo_read_u32(0x1017, 0, &hb_time) == 0 && hb_time == 400
+              && persist_get_led_state() == 1;
+    uint8_t led = persist_get_led_state();
+    uint32_t load = st_sdo_write_u32(0x1011, 1, 0x64616F6C);
+    st_report(39, "stored parameters", ok && load == 0, "boot=%d heartbeat period %d ms 0x1017=%lu led_state=%u load=0x%lx",
+              boot, period, (unsigned long)hb_time, led, (unsigned long)load);
+}
+
+/* 40 (stage 14): the defaults are back */
+static void step_defaults_restored(void)
+{
+    uint32_t hb_time = 0;
+    bool boot = st_wait_bootup(st_node_id(), 3000);
+    int period = boot ? st_heartbeat_period_ms(3000) : -1;
+    bool ok = boot && st_near(period, 1000) && st_sdo_read_u32(0x1017, 0, &hb_time) == 0 && hb_time == 1000
+              && persist_get_led_state() == 0 && st_node_id() == PERSIST_DEFAULT_NODE_ID
+              && persist_get_node_id() == PERSIST_DEFAULT_NODE_ID;
+    st_report(40, "defaults restored", ok, "boot=%d heartbeat period %d ms 0x1017=%lu led_state=%u node-ID 0x%02x", boot,
+              period, (unsigned long)hb_time, persist_get_led_state(), st_node_id());
+}
+
 void selftest_app_run(uint32_t stage)
 {
     switch (stage) {
@@ -439,6 +590,21 @@ void selftest_app_run(uint32_t stage)
 
     case 12:
         step_fw_after_download();
+        step_fault_emergency();
+        step_fault_heartbeat_pause();
+        step_fault_sdo_delay();
+        step_fault_bus_off();
+        step_store_parameters();
+        st_goto_stage(13);
+        break;
+
+    case 13:
+        step_stored_parameters();
+        st_goto_stage(14);
+        break;
+
+    case 14:
+        step_defaults_restored();
         st_finish();
         break;
 

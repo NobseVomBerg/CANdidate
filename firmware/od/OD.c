@@ -75,6 +75,10 @@ OD_ATTR_PERSIST_COMM OD_PERSIST_COMM_t OD_PERSIST_COMM = {
 
 OD_ATTR_RAM OD_RAM_t OD_RAM = {
     .x1001_errorRegister = 0x00,
+    .x1010_storeParameters_sub0 = 0x01,
+    .x1010_storeParameters = {0x00000001},
+    .x1011_restoreDefaultParameters_sub0 = 0x01,
+    .x1011_restoreDefaultParameters = {0x00000001},
     .x1200_SDOServerParameter = {
         .highestSub_indexSupported = 0x02,
         .COB_IDClientToServerRx = 0x00000600,
@@ -90,6 +94,13 @@ OD_ATTR_RAM OD_RAM_t OD_RAM = {
         .BLVersion = 0x00000000,
         .FWVersion = 0x00000000,
         .runningApp = 0x01
+    },
+    .x2100_faultInjection = {
+        .highestSub_indexSupported = 0x04,
+        .triggerEmergency = 0x0000,
+        .heartbeatPause = 0x0000,
+        .SDODelay = 0x0000,
+        .bus_off = 0x00
     },
     .x6200_writeOutput8_bit_sub0 = 0x01,
     .x6200_writeOutput8_bit = {0x00}
@@ -107,6 +118,8 @@ typedef struct {
     OD_obj_var_t o_1008_manufacturerDeviceName;
     OD_obj_var_t o_1009_manufacturerHardwareVersion;
     OD_obj_var_t o_100A_manufacturerSoftwareVersion;
+    OD_obj_array_t o_1010_storeParameters;
+    OD_obj_array_t o_1011_restoreDefaultParameters;
     OD_obj_var_t o_1014_COB_ID_EMCY;
     OD_obj_var_t o_1015_inhibitTimeEMCY;
     OD_obj_var_t o_1017_producerHeartbeatTime;
@@ -119,6 +132,7 @@ typedef struct {
     OD_obj_array_t o_1F51_programControl;
     OD_obj_array_t o_1F56_programSoftwareIdentification;
     OD_obj_record_t o_2000_deviceInfo[5];
+    OD_obj_record_t o_2100_faultInjection[5];
     OD_obj_array_t o_6200_writeOutput8_bit;
 } ODObjs_t;
 
@@ -155,6 +169,22 @@ static CO_PROGMEM ODObjs_t ODObjs = {
         .dataOrig = &OD_PERSIST_COMM.x100A_manufacturerSoftwareVersion[0],
         .attribute = ODA_SDO_R | ODA_STR,
         .dataLength = 11
+    },
+    .o_1010_storeParameters = {
+        .dataOrig0 = &OD_RAM.x1010_storeParameters_sub0,
+        .dataOrig = &OD_RAM.x1010_storeParameters[0],
+        .attribute0 = ODA_SDO_R,
+        .attribute = ODA_SDO_RW | ODA_MB,
+        .dataElementLength = 4,
+        .dataElementSizeof = sizeof(uint32_t)
+    },
+    .o_1011_restoreDefaultParameters = {
+        .dataOrig0 = &OD_RAM.x1011_restoreDefaultParameters_sub0,
+        .dataOrig = &OD_RAM.x1011_restoreDefaultParameters[0],
+        .attribute0 = ODA_SDO_R,
+        .attribute = ODA_SDO_RW | ODA_MB,
+        .dataElementLength = 4,
+        .dataElementSizeof = sizeof(uint32_t)
     },
     .o_1014_COB_ID_EMCY = {
         .dataOrig = &OD_PERSIST_COMM.x1014_COB_ID_EMCY,
@@ -447,6 +477,38 @@ static CO_PROGMEM ODObjs_t ODObjs = {
             .dataLength = 1
         }
     },
+    .o_2100_faultInjection = {
+        {
+            .dataOrig = &OD_RAM.x2100_faultInjection.highestSub_indexSupported,
+            .subIndex = 0,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2100_faultInjection.triggerEmergency,
+            .subIndex = 1,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 2
+        },
+        {
+            .dataOrig = &OD_RAM.x2100_faultInjection.heartbeatPause,
+            .subIndex = 2,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 2
+        },
+        {
+            .dataOrig = &OD_RAM.x2100_faultInjection.SDODelay,
+            .subIndex = 3,
+            .attribute = ODA_SDO_RW | ODA_MB,
+            .dataLength = 2
+        },
+        {
+            .dataOrig = &OD_RAM.x2100_faultInjection.bus_off,
+            .subIndex = 4,
+            .attribute = ODA_SDO_RW,
+            .dataLength = 1
+        }
+    },
     .o_6200_writeOutput8_bit = {
         .dataOrig0 = &OD_RAM.x6200_writeOutput8_bit_sub0,
         .dataOrig = &OD_RAM.x6200_writeOutput8_bit[0],
@@ -468,6 +530,8 @@ static OD_ATTR_OD OD_entry_t ODList[] = {
     {0x1008, 0x01, ODT_VAR, &ODObjs.o_1008_manufacturerDeviceName, NULL},
     {0x1009, 0x01, ODT_VAR, &ODObjs.o_1009_manufacturerHardwareVersion, NULL},
     {0x100A, 0x01, ODT_VAR, &ODObjs.o_100A_manufacturerSoftwareVersion, NULL},
+    {0x1010, 0x02, ODT_ARR, &ODObjs.o_1010_storeParameters, NULL},
+    {0x1011, 0x02, ODT_ARR, &ODObjs.o_1011_restoreDefaultParameters, NULL},
     {0x1014, 0x01, ODT_VAR, &ODObjs.o_1014_COB_ID_EMCY, NULL},
     {0x1015, 0x01, ODT_VAR, &ODObjs.o_1015_inhibitTimeEMCY, NULL},
     {0x1017, 0x01, ODT_VAR, &ODObjs.o_1017_producerHeartbeatTime, NULL},
@@ -480,6 +544,7 @@ static OD_ATTR_OD OD_entry_t ODList[] = {
     {0x1F51, 0x02, ODT_ARR, &ODObjs.o_1F51_programControl, NULL},
     {0x1F56, 0x02, ODT_ARR, &ODObjs.o_1F56_programSoftwareIdentification, NULL},
     {0x2000, 0x05, ODT_REC, &ODObjs.o_2000_deviceInfo, NULL},
+    {0x2100, 0x05, ODT_REC, &ODObjs.o_2100_faultInjection, NULL},
     {0x6200, 0x02, ODT_ARR, &ODObjs.o_6200_writeOutput8_bit, NULL},
     {0x0000, 0x00, 0, NULL, NULL}
 };

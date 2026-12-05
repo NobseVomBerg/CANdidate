@@ -145,6 +145,55 @@ esp_err_t persist_set_led_state(uint8_t state)
     return cfg_set_u8("led_state", state);
 }
 
+esp_err_t persist_set_block(const char *key, const void *data, size_t len)
+{
+    nvs_handle_t h;
+    esp_err_t err = cfg_open(NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = nvs_set_blob(h, key, data, len);
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+    return err;
+}
+
+esp_err_t persist_get_block(const char *key, void *data, size_t len)
+{
+    nvs_handle_t h;
+    esp_err_t err = cfg_open(NVS_READONLY, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    size_t stored = 0;
+    err = nvs_get_blob(h, key, NULL, &stored);
+    if (err == ESP_OK && stored != len) {
+        err = ESP_ERR_INVALID_SIZE;
+    }
+    if (err == ESP_OK) {
+        err = nvs_get_blob(h, key, data, &stored);
+    }
+    nvs_close(h);
+    return err;
+}
+
+esp_err_t persist_erase_cfg(void)
+{
+    nvs_handle_t h;
+    esp_err_t err = cfg_open(NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = nvs_erase_all(h);
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+    return err;
+}
+
 static esp_err_t ns_set_u32(const char *ns, const char *key, uint32_t value)
 {
     nvs_handle_t h;

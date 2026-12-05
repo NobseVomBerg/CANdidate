@@ -1,0 +1,45 @@
+# Builds the bootloader app and the firmware app for every board profile in boards/.
+# The generated OD files are in the repo, so CANopenEditor is not needed here.
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build both apps for every board
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'
+          . "$IDF_PATH/export.sh"
+          mkdir -p images
+          for profile in boards/*.defaults; do
+            board=$(basename "$profile" .defaults)
+            # selftest.defaults is an overlay for the self-test build, not a board
+            [ "$board" = selftest ] && continue
+            for app in firmware bootloader_app; do
+              out="$PWD/build_ci/${app}_${board}"
+              idf.py -C "$app" -B "$out" -D "SDKCONFIG=$out/sdkconfig" -D "BOARD=$board" build
+            done
+            cp "build_ci/firmware_${board}/candidate_fw.bin" \
+               "images/candidate_fw_$(tr -d '[:space:]' < firmware/version.txt)_${board}.bin"
+            cp "build_ci/bootloader_app_${board}/candidate_bl.bin" \
+               "images/candidate_bl_$(tr -d '[:space:]' < bootloader_app/version.txt)_${board}.bin"
+          done
+          ls -l images
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-images
+          path: images/*.bin
+          if-no-files-found: error

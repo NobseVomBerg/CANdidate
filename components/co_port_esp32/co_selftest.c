@@ -306,9 +306,10 @@ int st_sdo_read_string(uint16_t index, uint8_t sub, char *out, size_t out_size)
     return (int)len;
 }
 
-static uint32_t sdo_write(uint8_t cs, uint16_t index, uint8_t sub, uint16_t value)
+static uint32_t sdo_write(uint8_t cs, uint16_t index, uint8_t sub, uint32_t value)
 {
-    uint8_t req[8] = {cs, index & 0xFF, index >> 8, sub, value & 0xFF, value >> 8};
+    uint8_t req[8] = {cs, index & 0xFF, index >> 8, sub, value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF,
+                      value >> 24};
     st_frame_t f;
 
     xQueueReset(s_queue);
@@ -329,6 +330,11 @@ uint32_t st_sdo_write_u8(uint16_t index, uint8_t sub, uint8_t value)
 uint32_t st_sdo_write_u16(uint16_t index, uint8_t sub, uint16_t value)
 {
     return sdo_write(0x2B, index, sub, value);
+}
+
+uint32_t st_sdo_write_u32(uint16_t index, uint8_t sub, uint32_t value)
+{
+    return sdo_write(0x23, index, sub, value);
 }
 
 bool st_lss(uint8_t cs, uint8_t b1, uint8_t b2, st_frame_t *reply)

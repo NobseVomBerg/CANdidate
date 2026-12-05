@@ -2,6 +2,8 @@
 
 #include <stdio.h>
 
+#include "esp_log.h"
+
 #include "co_app.h"
 #include "OD.h"
 #include "fwstate.h"
@@ -34,4 +36,5 @@ void co_info_init(void)
     OD_set_u32(OD_ENTRY_H2000_deviceInfo, 2, bl ? version_running() : fwstate_bl_version(), true);
     OD_set_u32(OD_ENTRY_H2000_deviceInfo, 3, bl ? fwstate_fw_version() : version_running(), true);
     OD_set_u8(OD_ENTRY_H2000_deviceInfo, 4, bl ? 2 : 1, true);
+    ESP_LOGI("co_info", "hardware variant %u, serial 0x%08lx", variant, (unsigned long)persist_get_serial());
 }

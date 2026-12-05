@@ -4,6 +4,7 @@
 #include "board.h"
 #include "co_app.h"
 #include "co_info.h"
+#include "co_store.h"
 #include "persist.h"
 #include "version.h"
 
@@ -12,6 +13,7 @@ static const char *TAG = "main";
 void app_main(void)
 {
     ESP_ERROR_CHECK(persist_init());
+    co_store_load();
     board_led_init();
     ESP_LOGI(TAG, "CANdidate bootloader app %s", version_running_str());
 

@@ -1,4 +1,4 @@
-idf_component_register(SRCS "main.c" "app_update.c" "app_led.c" "selftest_steps.c"
+idf_component_register(SRCS "main.c" "app_update.c" "app_led.c" "app_fault.c" "selftest_steps.c"
                        INCLUDE_DIRS "."
                        PRIV_REQUIRES candidate_common co_port_esp32 esp_system esp_timer)
 

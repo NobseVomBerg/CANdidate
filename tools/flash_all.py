@@ -1,10 +1,11 @@
 """Build and flash both apps (bootloader app and firmware) to one board.
 
-Usage: python tools/flash_all.py --port COM9 [--selftest] [--boot fw|bl] [--no-build] [--erase]
+Usage: python tools/flash_all.py --port COM9 [--selftest] [--boot fw|bl] [--no-build] [--erase] [--fctry <file>]
 
 Flash layout (partitions.csv): IDF bootloader 0x1000, partition table 0x8000, bootloader app (factory) 0x10000,
 firmware (ota_0) 0x90000; with --selftest a second copy of the firmware image goes to 0x2A0000 (not in the partition
-table), the source of the self-test download. Afterwards otadata is erased, so the board starts in the bootloader app; with --boot fw
+table), the source of the self-test download. --fctry <file> (from tools/make_fctry.py) writes the factory data to
+fctry 0x290000 (max 0x6000 bytes); without it the partition is left alone, --erase empties it. Afterwards otadata is erased, so the board starts in the bootloader app; with --boot fw
 (default) ota_0 is selected, so it starts the firmware. Run it in the activated ESP-IDF environment.
 --selftest builds and flashes the self-test variants (build_selftest) of both apps.
 """
@@ -22,6 +23,8 @@ OTADATA = (0xD000, 0x2000)
 FW_OFFSET = 0x90000
 SOURCE_OFFSET = 0x2A0000  # behind the last partition: copy of the FW image, source of the self-test download
 SOURCE_MAX = 0x100000
+FCTRY_OFFSET = 0x290000
+FCTRY_MAX = 0x6000
 
 
 def run(cmd, cwd=None):
@@ -53,12 +56,21 @@ def main() -> int:
     ap.add_argument("--boot", choices=["fw", "bl"], default="fw")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--erase", action="store_true", help="erase the whole flash first (also NVS)")
+    ap.add_argument("--fctry", type=Path, help="factory data image from tools/make_fctry.py, written to 0x290000")
     ap.add_argument("--baud", default="460800")
     args = ap.parse_args()
 
     if not IDF_PATH.is_dir():
         print("IDF_PATH is not set: run this in the activated ESP-IDF environment", file=sys.stderr)
         return 1
+
+    if args.fctry is not None:
+        if not args.fctry.is_file():
+            print(f"{args.fctry}: no such file", file=sys.stderr)
+            return 1
+        if args.fctry.stat().st_size > FCTRY_MAX:
+            print(f"{args.fctry} is larger than the fctry partition (0x{FCTRY_MAX:x} bytes)", file=sys.stderr)
+            return 1
 
     if not args.no_build:
         build("bootloader_app", args.board, args.selftest)
@@ -77,8 +89,10 @@ def main() -> int:
             print("the FW image is larger than the source area of the download test", file=sys.stderr)
             return 1
         files[SOURCE_OFFSET] = files[FW_OFFSET]
+    if args.fctry is not None:
+        files[FCTRY_OFFSET] = args.fctry.resolve()
     for off, path in sorted(files.items()):
-        print(f"  0x{off:05x} {path.relative_to(ROOT)}")
+        print(f"  0x{off:05x} {path.relative_to(ROOT) if path.is_relative_to(ROOT) else path}")
 
     esptool = [sys.executable, "-m", "esptool", "--chip", bl_args["extra_esptool_args"]["chip"], "-p", args.port,
                "-b", args.baud]
