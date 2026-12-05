@@ -46,6 +46,8 @@
     Sizes of OD arrays
 *******************************************************************************/
 #define OD_CNT_ARR_1003 16
+#define OD_CNT_ARR_1F51 1
+#define OD_CNT_ARR_1F56 1
 #define OD_CNT_ARR_6200 1
 
 
@@ -112,6 +114,10 @@ typedef struct {
         uint32_t COB_IDClientToServerRx;
         uint32_t COB_IDServerToClientTx;
     } x1200_SDOServerParameter;
+    uint8_t x1F51_programControl_sub0;
+    uint8_t x1F51_programControl[OD_CNT_ARR_1F51];
+    uint8_t x1F56_programSoftwareIdentification_sub0;
+    uint32_t x1F56_programSoftwareIdentification[OD_CNT_ARR_1F56];
     struct {
         uint8_t highestSub_indexSupported;
         uint16_t hardwareVariant;
@@ -157,8 +163,10 @@ extern OD_ATTR_OD OD_t *OD;
 #define OD_ENTRY_H1600 &OD->list[12]
 #define OD_ENTRY_H1800 &OD->list[13]
 #define OD_ENTRY_H1A00 &OD->list[14]
-#define OD_ENTRY_H2000 &OD->list[15]
-#define OD_ENTRY_H6200 &OD->list[16]
+#define OD_ENTRY_H1F51 &OD->list[15]
+#define OD_ENTRY_H1F56 &OD->list[16]
+#define OD_ENTRY_H2000 &OD->list[17]
+#define OD_ENTRY_H6200 &OD->list[18]
 
 
 /*******************************************************************************
@@ -179,8 +187,10 @@ extern OD_ATTR_OD OD_t *OD;
 #define OD_ENTRY_H1600_RPDOMappingParameter &OD->list[12]
 #define OD_ENTRY_H1800_TPDOCommunicationParameter &OD->list[13]
 #define OD_ENTRY_H1A00_TPDOMappingParameter &OD->list[14]
-#define OD_ENTRY_H2000_deviceInfo &OD->list[15]
-#define OD_ENTRY_H6200_writeOutput8_bit &OD->list[16]
+#define OD_ENTRY_H1F51_programControl &OD->list[15]
+#define OD_ENTRY_H1F56_programSoftwareIdentification &OD->list[16]
+#define OD_ENTRY_H2000_deviceInfo &OD->list[17]
+#define OD_ENTRY_H6200_writeOutput8_bit &OD->list[18]
 
 
 /*******************************************************************************

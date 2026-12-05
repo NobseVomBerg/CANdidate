@@ -27,15 +27,24 @@ stays in the BL.
 
 - Every ESP-IDF app image ends with a SHA-256 hash, appended by the build.
 - The IDF bootloader verifies the selected image on every start and falls back
-  to `factory` if the check fails. **Verify in M3** (corrupt `ota_0`, expect
-  the BL). `CONFIG_BOOTLOADER_SKIP_VALIDATE_*` options stay off.
+  to `factory` if the check fails (verified in M3, see below).
+  `CONFIG_BOOTLOADER_SKIP_VALIDATE_*` options stay off.
 - `otadata` selects the app: erased → `factory` (BL), valid entry → `ota_0`.
+- If the BL runs although `otadata` selects `ota_0`, the IDF bootloader has
+  rejected the FW: the BL reports it (emergency 0x6200, 0x1F57 = 0x02) and
+  refuses to start the FW until a new image is loaded or the FW is cleared.
 - The BL app additionally verifies the image after a download and before it
   selects `ota_0`, and reports the result in 0x1F57.
 - Rejected alternative: BL app runs on every start and chain-loads the FW. It
   needs custom code in the IDF bootloader and a second reset.
 - Optional later (M6): app rollback, so that a FW that boots but never becomes
   operational is replaced by the BL. **Verify** that it works with one OTA slot.
+
+Measured (M3, d1mini32, normal builds): `co_app: running` after 410 ms in the
+BL and 312 ms in the FW (device log time, plus about 60 ms ROM time).
+Fallback verified on the board: a corrupted, selected ota_0 is refused by the
+IDF bootloader (`OTA app partition slot 0 is not bootable`) and `factory`
+starts.
 
 ## 3. Flash layout (4 MB flash)
 
@@ -49,6 +58,13 @@ fctry     data  nvs      0x290000  0x6000     # factory data
 ```
 
 One `partitions.csv` in the repo root, used by both apps.
+
+- `idf.py flash` would write an app into `factory`; flashing is done only by
+  `tools/flash_all.py` with explicit offsets.
+- The build's size check compares every app with the smallest app partition
+  (`factory`, 512 kB), also the FW that lives in the 2 MB slot.
+- The IDF bootloader with the recovery option is 0x6b10 of 0x7000 bytes (4 %
+  free). If an IDF update makes it grow, lower `CONFIG_BOOTLOADER_LOG_LEVEL`.
 
 ## 4. Persistent data
 

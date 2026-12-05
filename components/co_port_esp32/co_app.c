@@ -143,9 +143,12 @@ static void realtime_task(void *arg)
     for (;;) {
         CO_LOCK_OD(s_co->CANmodule);
         if (!s_co->nodeIdUnconfigured && s_co->CANmodule->CANnormal) {
-            const uint32_t dt_us = 1000;
-            CO_process_RPDO(s_co, false, dt_us, NULL);
-            CO_process_TPDO(s_co, false, dt_us, NULL);
+#if ((CO_CONFIG_PDO) & CO_CONFIG_RPDO_ENABLE) != 0
+            CO_process_RPDO(s_co, false, 1000, NULL);
+#endif
+#if ((CO_CONFIG_PDO) & CO_CONFIG_TPDO_ENABLE) != 0
+            CO_process_TPDO(s_co, false, 1000, NULL);
+#endif
             if (s_cfg.on_1ms != NULL) {
                 s_cfg.on_1ms(s_co);
             }

@@ -1,5 +1,1 @@
-CONFIG_FREERTOS_HZ=1000
-
-# Frames are still received while flash is written (NVS): TWAI ISR in IRAM,
-# callbacks and their data in internal RAM (docs/architecture.md section 5)
-CONFIG_TWAI_ISR_CACHE_SAFE=y
+# App-specific options. Shared ones: cmake/common.defaults, board pins: boards/<name>.defaults

@@ -1,0 +1,75 @@
+#pragma once
+
+/* Self-test framework (self-test build only): the bus partner, SDO / LSS helpers and the stage bookkeeping that
+ * survives restarts and the change between BL and FW. The steps of each app are in <app>/main/selftest_steps.c,
+ * which implements selftest_app_run(). Design: docs/milestones/M1-port-design.md and M3-bootloader-app.md. */
+
+#include "sdkconfig.h"
+
+#if CONFIG_CANDIDATE_CAN_SELF_TEST
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    uint16_t id;
+    uint8_t dlc;
+    uint8_t data[8];
+    int64_t t_us;
+} st_frame_t;
+
+/* Implemented by the app. Runs the steps of one stage and ends with st_goto_stage() or st_finish(). */
+void selftest_app_run(uint32_t stage);
+
+/* Stage bookkeeping (NVS namespace selftest). A run starts at stage 0 after every reset that is not a software
+ * reset. */
+uint32_t st_stage(void);
+void st_set_stage(uint32_t stage); /* store only; the caller restarts the app (BL / FW switch) */
+void st_goto_stage(uint32_t stage); /* store, then esp_restart() */
+void st_finish(void);               /* prints SELFTEST PASS or FAIL */
+
+/* One line "SELFTEST <n> <name>: ok ..." or "FAIL <reason>"; counts failures. */
+void __attribute__((format(printf, 4, 5))) st_report(int n, const char *name, bool ok, const char *fmt, ...);
+
+/* Node-ID the test talks to (changed by the LSS steps) */
+uint8_t st_node_id(void);
+void st_set_node_id(uint8_t node_id);
+
+/* Frames seen by the tap */
+bool st_wait_frame(uint16_t id, int dlc_min, int first_byte, uint32_t timeout_ms, st_frame_t *out);
+bool st_next_frame(uint32_t timeout_ms, st_frame_t *out); /* the next frame of any ID */
+bool st_wait_bootup(uint8_t node_id, uint32_t timeout_ms);
+bool st_any_bootup(uint32_t timeout_ms);
+int st_heartbeat_period_ms(uint32_t timeout_ms); /* ms between two heartbeats, or -1 */
+void st_queue_reset(void);
+
+/* SDO. Return 0 on success, the abort code (never 0) or 1 on timeout / bad response. */
+uint32_t st_sdo_read_u32(uint16_t index, uint8_t sub, uint32_t *value);
+uint32_t st_sdo_write_u8(uint16_t index, uint8_t sub, uint8_t value);
+uint32_t st_sdo_write_u16(uint16_t index, uint8_t sub, uint16_t value);
+int st_sdo_read_string(uint16_t index, uint8_t sub, char *out, size_t out_size); /* length or -1 */
+
+/* LSS master request; with reply != NULL the answer with the same command specifier is awaited. */
+bool st_lss(uint8_t cs, uint8_t b1, uint8_t b2, st_frame_t *reply);
+bool st_lss_inquire_node_id(int *node_id);
+bool st_nmt_reset_communication(void);
+
+/* Frames with this ID (DLC 2, 16-bit sequence number below 256) are counted instead of queued, so that a flood does not
+ * overflow the queue. */
+void st_flood_start(uint16_t id);
+void st_flood_stop(void);
+uint32_t st_flood_count(void);
+uint8_t st_flood_seen(uint32_t seq); /* how often this sequence number arrived */
+
+bool st_near(int measured, int expected); /* within 20 % */
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* CONFIG_CANDIDATE_CAN_SELF_TEST */

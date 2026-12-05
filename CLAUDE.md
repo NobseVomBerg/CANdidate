@@ -33,7 +33,7 @@ idf.py -B build_selftest -D SDKCONFIG=build_selftest/sdkconfig -D CANDIDATE_SELF
 idf.py -B build_selftest -D SDKCONFIG=build_selftest/sdkconfig -p <port> flash
 python ../tools/serial_log.py <port> 30   # reset the board, print its log (no TTY needed)
 python ../tools/od_export.py firmware     # after editing firmware/od/*.xdd
-python tools/flash_all.py            # from M3
+python tools/flash_all.py --port <p> [--selftest] [--boot fw|bl] [--erase] [--no-build]   # build + flash both apps
 python tools/update.py <image.bin>   # from M4
 ```
 

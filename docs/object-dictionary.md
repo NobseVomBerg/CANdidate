@@ -62,11 +62,12 @@ Added in M6: 0x1010 / 0x1011 (store / restore) and the fault-injection objects.
 | read | 0 (stopped) | 1 (started) |
 | write 0 (stop) | no effect | erase `otadata`, restart into BL |
 | write 1 (start) | verify image, select `ota_0`, restart; abort if invalid | no effect |
-| write 3 (clear) | invalidate `ota_0`, `fw_state` = none | abort |
+| write 3 (clear) | invalidate `ota_0`, erase `otadata`, `fw_state` = none | abort |
 
 ### 0x1F57 Flash status identification (u32)
 
-Bit 0 = 1 while a download or flash operation is in progress. Bits 1..7:
+Value = error code << 1 | busy bit. Bit 0 = 1 while a download or flash
+operation is in progress. Error code in bits 1..7:
 0 = no error (valid program), 1 = no valid program, 2 = data format unknown,
 3 = data format error or CRC error, 4 = flash not cleared before write,
 5 = flash write error, 6 = general address error, 7 = flash secured,

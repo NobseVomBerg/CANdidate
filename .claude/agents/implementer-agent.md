@@ -36,6 +36,12 @@ rather than "do exactly this", say so and hand the task back.
   and report the real result. Do not flash a board or send on a CAN bus
   unless the plan says so.
 - No commit, no push, no branch switch unless the plan says so.
+- Delete only what the plan tells you to delete, and name each path
+  explicitly in the delete command. In PowerShell never give a helper
+  function the name of a built-in alias (`rd`, `rm`, `del`, `ri`, `mv`, `cp`,
+  `sc`): the alias wins and runs the cmdlet on your arguments.
+- Files in `docs/` and `CLAUDE.md` that you did not write are the plan: edit
+  only the parts the task names, and report it if one was lost or restored.
 
 ## Report
 

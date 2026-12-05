@@ -36,6 +36,14 @@ bus: the self-test build (`-D CANDIDATE_SELFTEST=1`) runs the controller in
 loopback and plays the bus partner itself. Steps and commands are in the
 milestone files; the log ends with `SELFTEST PASS` or `SELFTEST FAIL`.
 
+```
+python tools/flash_all.py --port <p> --selftest --erase
+python tools/serial_log.py <p> 110
+python tools/flash_all.py --port <p>      # afterwards: the test destroys the FW on purpose
+```
+
+The run covers both apps (24 steps over ten restart stages, about 20 s).
+
 ## Bench details
 
 Looked up in the Bench repository (`C:\Projects\CANopen-Bench` on the

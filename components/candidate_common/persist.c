@@ -145,6 +145,94 @@ esp_err_t persist_set_led_state(uint8_t state)
     return cfg_set_u8("led_state", state);
 }
 
+static esp_err_t ns_set_u32(const char *ns, const char *key, uint32_t value)
+{
+    nvs_handle_t h;
+
+    if (!s_nvs_ok) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t err = nvs_open(ns, NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = nvs_set_u32(h, key, value);
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+    return err;
+}
+
+static uint32_t ns_get_u32(const char *ns, const char *key, uint32_t def)
+{
+    nvs_handle_t h;
+    uint32_t value = def;
+
+    if (s_nvs_ok && nvs_open(ns, NVS_READONLY, &h) == ESP_OK) {
+        if (nvs_get_u32(h, key, &value) != ESP_OK) {
+            value = def;
+        }
+        nvs_close(h);
+    }
+    return value;
+}
+
+uint32_t persist_get_fw_crc(void)
+{
+    return ns_get_u32("upd", "fw_crc", 0);
+}
+
+esp_err_t persist_set_fw_crc(uint32_t crc)
+{
+    return ns_set_u32("upd", "fw_crc", crc);
+}
+
+uint8_t persist_get_fw_state(void)
+{
+    nvs_handle_t h;
+    uint8_t value = 0;
+
+    if (s_nvs_ok && nvs_open("upd", NVS_READONLY, &h) == ESP_OK) {
+        if (nvs_get_u8(h, "fw_state", &value) != ESP_OK) {
+            value = 0;
+        }
+        nvs_close(h);
+    }
+    return value;
+}
+
+esp_err_t persist_set_fw_state(uint8_t state)
+{
+    nvs_handle_t h;
+
+    if (!s_nvs_ok) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t err = nvs_open("upd", NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = nvs_set_u8(h, "fw_state", state);
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+    return err;
+}
+
+void persist_get_selftest(uint32_t *stage, uint32_t *failed)
+{
+    *stage = ns_get_u32("selftest", "stage", 0);
+    *failed = ns_get_u32("selftest", "failed", 0);
+}
+
+esp_err_t persist_set_selftest(uint32_t stage, uint32_t failed)
+{
+    esp_err_t err = ns_set_u32("selftest", "stage", stage);
+    return err != ESP_OK ? err : ns_set_u32("selftest", "failed", failed);
+}
+
 uint16_t persist_get_hw_variant(void)
 {
     uint16_t value = CONFIG_CANDIDATE_HW_VARIANT;

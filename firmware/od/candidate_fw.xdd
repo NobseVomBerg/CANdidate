@@ -645,6 +645,14 @@
               <USINT />
             </q1:varDeclaration>
           </q1:struct>
+          <q1:array name="Program control" uniqueID="UID_ARR_1F51">
+            <q1:subrange lowerLimit="0" upperLimit="1" />
+            <USINT />
+          </q1:array>
+          <q1:array name="Program software identification" uniqueID="UID_ARR_1F56">
+            <q1:subrange lowerLimit="0" upperLimit="1" />
+            <UDINT />
+          </q1:array>
         </q1:dataTypeList>
         <q1:parameterList>
           <q1:parameter uniqueID="UID_OBJ_1000">
@@ -2359,6 +2367,34 @@
             <USINT />
             <q1:defaultValue value="0x00" />
           </q1:parameter>
+          <q1:parameter uniqueID="UID_OBJ_1F51">
+            <description lang="en">Program control (CiA 302-3). Read: 1 = program started. Write 0 = stop, restart into the bootloader.</description>
+            <q1:dataTypeIDRef uniqueIDRef="UID_ARR_1F51" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_1F5100">
+            <label lang="en">Highest sub-index supported</label>
+            <USINT />
+            <q1:defaultValue value="0x01" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_1F5101" access="readWrite">
+            <label lang="en">Program control</label>
+            <USINT />
+            <q1:defaultValue value="0x01" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_OBJ_1F56">
+            <description lang="en">CRC-32 of the program image (fw_crc), 0 until a download stored one.</description>
+            <q1:dataTypeIDRef uniqueIDRef="UID_ARR_1F56" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_1F5600">
+            <label lang="en">Highest sub-index supported</label>
+            <USINT />
+            <q1:defaultValue value="0x01" />
+          </q1:parameter>
+          <q1:parameter uniqueID="UID_SUB_1F5601">
+            <label lang="en">Program software identification</label>
+            <UDINT />
+            <q1:defaultValue value="0x00000000" />
+          </q1:parameter>
         </q1:parameterList>
       </q1:ApplicationProcess>
     </ProfileBody>
@@ -2689,6 +2725,14 @@
             <CANopenSubObject subIndex="06" name="Application object 6" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_1A0406" />
             <CANopenSubObject subIndex="07" name="Application object 7" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_1A0407" />
             <CANopenSubObject subIndex="08" name="Application object 8" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_1A0408" />
+          </CANopenObject>
+          <CANopenObject index="1F51" name="Program control" objectType="8" uniqueIDRef="UID_OBJ_1F51" subNumber="2">
+            <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_1F5100" />
+            <CANopenSubObject subIndex="01" name="Program control" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_1F5101" />
+          </CANopenObject>
+          <CANopenObject index="1F56" name="Program software identification" objectType="8" uniqueIDRef="UID_OBJ_1F56" subNumber="2">
+            <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_1F5600" />
+            <CANopenSubObject subIndex="01" name="Program software identification" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_1F5601" />
           </CANopenObject>
           <CANopenObject index="2000" name="Device info" objectType="9" uniqueIDRef="UID_OBJ_2000" subNumber="5">
             <CANopenSubObject subIndex="00" name="Highest sub-index supported" objectType="7" PDOmapping="no" uniqueIDRef="UID_SUB_200000" />

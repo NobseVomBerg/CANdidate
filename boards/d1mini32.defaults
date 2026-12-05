@@ -6,7 +6,13 @@ CONFIG_CANDIDATE_LED_ACTIVE_LOW=n
 CONFIG_CANDIDATE_PIN_RECOVERY=27
 CONFIG_CANDIDATE_HW_VARIANT=1
 
-# Same pin as the recovery jumper, for the bootloader's own pin check
+# Recovery (docs/architecture.md section 7): the IDF bootloader checks the same pin as the recovery jumper.
+# Held low for 5 s after reset, otadata is erased (BL starts), NVS survives.
+CONFIG_BOOTLOADER_FACTORY_RESET=y
 CONFIG_BOOTLOADER_NUM_PIN_FACTORY_RESET=27
+CONFIG_BOOTLOADER_FACTORY_RESET_PIN_LOW=y
+CONFIG_BOOTLOADER_OTA_DATA_ERASE=y
+CONFIG_BOOTLOADER_DATA_FACTORY_RESET=""
+CONFIG_BOOTLOADER_HOLD_TIME_GPIO=5
 
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y

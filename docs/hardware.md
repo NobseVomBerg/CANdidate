@@ -47,7 +47,7 @@ v3.1, 40 MHz crystal, 4 MB flash, USB bridge CH9102.
 | CAN TX | 17 | IO17 (D3) | always usable on this board |
 | CAN RX | 16 | IO16 (D4) | always usable on this board |
 | LED | 2 | IO2 (LED0) | on-board, polarity: verify in M1 (needs a look at the board) |
-| Recovery | 27 | IO27 | jumper to GND, internal pull-up |
+| Recovery | 27 | IO27 | jumper to GND, internal pull-up; hold 5 s at reset → BL (not yet tried on the board) |
 
 - GPIO16/17 are taken by PSRAM on WROVER modules: such a board needs other
   CAN pins in its profile.

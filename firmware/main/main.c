@@ -3,10 +3,11 @@
 
 #include "esp_log.h"
 
-#include "app_info.h"
 #include "app_led.h"
+#include "app_update.h"
 #include "board.h"
 #include "co_app.h"
+#include "co_info.h"
 #include "persist.h"
 #include "version.h"
 
@@ -18,8 +19,9 @@ void app_main(void)
     board_led_init();
     ESP_LOGI(TAG, "CANdidate firmware %s", version_running_str());
 
-    app_info_init();
+    co_info_init();
     app_led_init();
+    app_update_init();
 
     static const co_app_config_t cfg = {0};
     ESP_ERROR_CHECK(co_app_start(&cfg));

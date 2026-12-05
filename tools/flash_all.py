@@ -1,0 +1,96 @@
+"""Build and flash both apps (bootloader app and firmware) to one board.
+
+Usage: python tools/flash_all.py --port COM9 [--selftest] [--boot fw|bl] [--no-build] [--erase]
+
+Flash layout (partitions.csv): IDF bootloader 0x1000, partition table 0x8000, bootloader app (factory) 0x10000,
+firmware (ota_0) 0x90000. Afterwards otadata is erased, so the board starts in the bootloader app; with --boot fw
+(default) ota_0 is selected, so it starts the firmware. Run it in the activated ESP-IDF environment.
+--selftest builds and flashes the self-test variants (build_selftest) of both apps.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+IDF_PATH = Path(os.environ.get("IDF_PATH", ""))
+OTADATA = (0xD000, 0x2000)
+FW_OFFSET = 0x90000
+
+
+def run(cmd, cwd=None):
+    print("+", " ".join(str(c) for c in cmd), flush=True)
+    subprocess.run([str(c) for c in cmd], cwd=cwd, check=True)
+
+
+def build_dir(app: str, selftest: bool) -> Path:
+    return ROOT / app / ("build_selftest" if selftest else "build")
+
+
+def build(app: str, board: str, selftest: bool) -> None:
+    cmd = [sys.executable, IDF_PATH / "tools" / "idf.py", "-D", f"BOARD={board}"]
+    if selftest:
+        cmd += ["-B", "build_selftest", "-D", "SDKCONFIG=build_selftest/sdkconfig", "-D", "CANDIDATE_SELFTEST=1"]
+    run(cmd + ["build"], cwd=ROOT / app)
+
+
+def flasher_args(app: str, selftest: bool) -> dict:
+    with open(build_dir(app, selftest) / "flasher_args.json", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--port", required=True)
+    ap.add_argument("--board", default="d1mini32")
+    ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--boot", choices=["fw", "bl"], default="fw")
+    ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--erase", action="store_true", help="erase the whole flash first (also NVS)")
+    ap.add_argument("--baud", default="460800")
+    args = ap.parse_args()
+
+    if not IDF_PATH.is_dir():
+        print("IDF_PATH is not set: run this in the activated ESP-IDF environment", file=sys.stderr)
+        return 1
+
+    if not args.no_build:
+        build("bootloader_app", args.board, args.selftest)
+        build("firmware", args.board, args.selftest)
+
+    bl_dir = build_dir("bootloader_app", args.selftest)
+    fw_dir = build_dir("firmware", args.selftest)
+    bl_args = flasher_args("bootloader_app", args.selftest)
+    fw_args = flasher_args("firmware", args.selftest)
+
+    settings = bl_args["flash_settings"]
+    files = {int(off, 16): bl_dir / name for off, name in bl_args["flash_files"].items()}
+    files[FW_OFFSET] = fw_dir / fw_args["app"]["file"]
+    for off, path in sorted(files.items()):
+        print(f"  0x{off:05x} {path.relative_to(ROOT)}")
+
+    esptool = [sys.executable, "-m", "esptool", "--chip", bl_args["extra_esptool_args"]["chip"], "-p", args.port,
+               "-b", args.baud]
+    if args.erase:
+        run(esptool + ["erase-flash"])
+    write = ["write-flash", "--flash-mode", settings["flash_mode"], "--flash-freq", settings["flash_freq"],
+             "--flash-size", settings["flash_size"]]
+    for off, path in sorted(files.items()):
+        write += [f"0x{off:x}", path]
+    run(esptool + write)
+    run(esptool + ["erase-region", f"0x{OTADATA[0]:x}", f"0x{OTADATA[1]:x}"])
+
+    if args.boot == "fw":
+        otatool = IDF_PATH / "components" / "app_update" / "otatool.py"
+        run([sys.executable, otatool, "--port", args.port, "--partition-table-file",
+             bl_dir / "partition_table" / "partition-table.bin", "--partition-table-offset", "0x8000",
+             "switch_ota_partition", "--name", "ota_0"])
+    print(f"done: the board starts the {'firmware' if args.boot == 'fw' else 'bootloader app'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

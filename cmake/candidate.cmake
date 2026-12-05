@@ -13,6 +13,7 @@ if(NOT EXISTS "${CANDIDATE_ROOT}/boards/${BOARD}.defaults")
 endif()
 
 set(SDKCONFIG_DEFAULTS
+    "${CANDIDATE_ROOT}/cmake/common.defaults"
     "${CMAKE_CURRENT_SOURCE_DIR}/sdkconfig.defaults"
     "${CANDIDATE_ROOT}/boards/${BOARD}.defaults")
 if(CANDIDATE_SELFTEST)

@@ -1,0 +1,1 @@
+# App-specific options. Shared ones: cmake/common.defaults, board pins: boards/<name>.defaults
