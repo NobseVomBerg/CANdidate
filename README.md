@@ -1,5 +1,7 @@
 # CANdidate
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 ESP32 CANopen reference node for
 [CANopen Bench](https://github.com/NobseVomBerg/CANopen-Bench): a CANopen
 bootloader and a small CiA 401 firmware that is updated over CAN (CiA 302-3),
