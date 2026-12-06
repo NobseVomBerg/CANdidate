@@ -1,0 +1,40 @@
+name: CANdidate FW
+match: {eds: "candidate_fw.eds"}
+
+groups:
+  - title: LED
+    fields:
+      - {label: LED, obj: "0x6200:01", widget: flag, bit: 0, rw: true}
+
+  - title: Device info
+    fields:
+      - {label: HW variant,   obj: "0x2000:01"}
+      - {label: BL version,   obj: "0x2000:02", base: hex}
+      - {label: FW version,   obj: "0x2000:03", base: hex}
+      - {label: Running app,  obj: "0x2000:04"}
+
+  - title: Program
+    fields:
+      - {label: Program control, obj: "0x1F51:01", rw: true}
+      - {label: CRC-32,          obj: "0x1F56:01", base: hex}
+
+  - title: Fault injection
+    collapsed: true
+    fields:
+      - {label: EMCY code,       obj: "0x2100:01", base: hex, rw: true}
+      - {label: Heartbeat pause, obj: "0x2100:02", unit: ms, rw: true}
+      - {label: SDO delay,       obj: "0x2100:03", unit: ms, rw: true}
+      - {label: Bus-off,         obj: "0x2100:04", rw: true}
+
+  - title: Identity
+    collapsed: true
+    fields:
+      - {label: Vendor-ID,     obj: "0x1018:01", base: hex}
+      - {label: Product code,  obj: "0x1018:02", base: hex}
+      - {label: Revision,      obj: "0x1018:03", base: hex}
+      - {label: Serial number, obj: "0x1018:04", base: hex}
+
+  - title: Communication
+    collapsed: true
+    fields:
+      - {label: Heartbeat producer, obj: "0x1017", unit: ms, rw: true}

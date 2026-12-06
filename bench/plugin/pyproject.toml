@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cob-candidate"
+version = "0.1.0"
+description = "CANopen Bench plugin for CANdidate, the ESP32 CANopen reference node: EDS, panels, CiA 302-3 firmware download, system tests"
+license = "MIT"
+authors = [{name = "NobseVomBerg"}]
+requires-python = ">=3.10"
+# 1.0.196: the identity is read again after a boot-up, a demo hook can tell its devices,
+# and a download the node refuses reports the node's own abort
+dependencies = ["canopen-bench>=1.0.196,<2"]
+
+[project.urls]
+Repository = "https://github.com/NobseVomBerg/CANdidate"
+
+[project.entry-points."canopen_bench.plugins"]
+candidate = "cob_candidate.plugin:CandidatePlugin"
+
+[tool.setuptools.packages.find]
+include = ["cob_candidate*"]
+
+[tool.setuptools.package-data]
+cob_candidate = ["eds/*.eds", "panels/*.panel.yaml", "flows/*.yaml", "testcases/*.yaml"]

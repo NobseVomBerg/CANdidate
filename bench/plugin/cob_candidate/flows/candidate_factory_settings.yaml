@@ -1,0 +1,7 @@
+id: "candidate_factory_settings"
+name: "CANdidate: factory settings"
+desc: "Restores the default parameters (0x1011:01 'load') and resets the node."
+button: "CANdidate: factory settings"
+steps:
+  - sdo_write: {index: "0x1011", sub: "0x01", value: "0x64616F6C", size: 4}
+  - nmt: reset

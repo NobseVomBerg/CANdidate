@@ -12,7 +12,9 @@ import canopen
 import pytest
 from canopen.sdo.exceptions import SdoAbortedError
 
-from fake_node import FakeNode
+from images import make_app_image
+
+from fake_node import FakeNode, version_code
 
 _counter = itertools.count()
 
@@ -22,7 +24,12 @@ pytestmark = pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptio
 
 
 def _data(n):
-    return bytes((i * 7 + 3) & 0xFF for i in range(n))
+    """n bytes that pass the header check of the BL: a make_app_image() cut to exactly n bytes, so that the block and
+    buffer boundaries (889, 896, 897 ...) can be hit. Shorter than the 288 bytes of the check: filler for the parts of
+    a stream after its first piece, and for size mismatches, which are found before the header is looked at."""
+    if n < 288:
+        return bytes((i * 7 + 3) & 0xFF for i in range(n))
+    return make_app_image(version="0.6.0", payload=n)[:n]
 
 
 @pytest.fixture
@@ -71,7 +78,7 @@ def _crc(node):
     return int.from_bytes(node.sdo.upload(0x1F56, 1), "little")
 
 
-@pytest.mark.parametrize("size", [3001, 896, 897, 7])
+@pytest.mark.parametrize("size", [3001, 896, 897, 288])  # 288: the shortest image the header check accepts
 def test_good_download(make, size):
     fake, node = make()
     data = _data(size)
@@ -423,3 +430,156 @@ def test_block_good_raw(make):
     assert fake.received == data
     assert _status(node) == 0x00
     assert _crc(node) == zlib.crc32(data)
+
+
+# --- header check, like bootloader_app/main/bl_image.c ---------------------------------------------------------------
+
+
+def _first_abort(exc):
+    """python-canopen closes the stream after an abort and the node answers its stray frames with another abort: the
+    refusal is the innermost SdoAbortedError of the chain."""
+    while isinstance(exc.__context__, SdoAbortedError):
+        exc = exc.__context__
+    return exc
+
+
+def _patched(data, offset, new):
+    return data[:offset] + new + data[offset + len(new) :]
+
+
+def _bad_images():
+    good = make_app_image(version="0.6.0", payload=3001)
+    return {
+        "other project": make_app_image(version="0.6.0", project="candidate_xx", payload=3001),
+        "bootloader image": make_app_image(version="0.6.0", project="candidate_bl", payload=3001),
+        "project name prefix": make_app_image(version="0.6.0", project="candidate_fw2", payload=3001),
+        "garbage": bytes((i * 31 + 7) & 0xFF for i in range(3001)),
+        "image magic": _patched(good, 0, b"\xe8"),
+        "chip": _patched(good, 12, b"\x05\x00"),  # ESP32-S3
+        "descriptor magic": _patched(good, 32, b"\x00"),
+    }
+
+
+@pytest.mark.parametrize("name", list(_bad_images()))
+def test_header_check_refuses_at_128th_segment(make, name):
+    fake, node = make()
+    first = _good(node)
+    data = _bad_images()[name]
+    f = _open(node, len(data))
+    sent = 0
+    with pytest.raises(SdoAbortedError) as e:
+        for i in range(0, len(data) - len(data) % 7, 7):
+            _push(f, data[i : i + 7])
+            sent = i + 7
+    assert _first_abort(e.value).code == 0x08000020
+    assert sent == 889  # the 128th segment is the one that is refused
+    assert _status(node) == 0x06
+    assert fake.valid  # the installed FW stays
+    assert fake.received == first
+    assert _crc(node) == zlib.crc32(first)
+    _drop(f)
+    node.sdo.download(0x1F50, 1, _data(500))  # and a good image is taken at once
+    assert _status(node) == 0x00
+
+
+@pytest.mark.parametrize("size", [287, 100, 7])
+def test_image_shorter_than_header_check_is_refused(make, size):
+    fake, node = make()
+    first = _good(node)
+    with pytest.raises(SdoAbortedError) as e:
+        node.sdo.download(0x1F50, 1, make_app_image()[:size])  # a good start, but the 288 bytes are not there
+    assert _first_abort(e.value).code == 0x08000020
+    assert _status(node) == 0x06
+    assert fake.valid and fake.received == first
+    assert _crc(node) == zlib.crc32(first)
+
+
+def test_header_check_in_block_download(make):
+    fake, node = make()
+    first = _good(node)
+    data = make_app_image(project="candidate_xx", payload=3001)
+    with pytest.raises(SdoAbortedError) as e:
+        _download(node, data, True)
+    assert _first_abort(e.value).code == 0x08000020
+    assert _status(node) == 0x06
+    assert fake.valid and fake.received == first
+
+
+# --- identity ---------------------------------------------------------------------------------------------------------
+
+
+def _u32(node, index, sub):
+    return int.from_bytes(node.sdo.upload(index, sub), "little")
+
+
+def test_identity_in_fw_state(make):
+    fake, node = make(state="fw", fw_version="1.2.3", bl_version="0.0.9", serial=0xCAFE0001)
+    assert _u32(node, 0x1018, 1) == 0
+    assert _u32(node, 0x1018, 2) == 0x43440001
+    assert _u32(node, 0x1018, 3) == 0x010203
+    assert _u32(node, 0x1018, 4) == 0xCAFE0001
+    assert node.sdo.upload(0x1008, 0) == b"CANdidate FW"
+    assert _u32(node, 0x2000, 3) == 0x010203  # the running FW is the installed one
+    assert node.sdo.upload(0x2000, 4) == b"\x01"
+
+
+def test_identity_in_bl_state(make):
+    fake, node = make(state="bl", fw_version="1.2.3", bl_version="0.0.9", serial=0xCAFE0001)
+    assert _u32(node, 0x1018, 1) == 0
+    assert _u32(node, 0x1018, 2) == 0x43440002
+    assert _u32(node, 0x1018, 3) == 0x000009
+    assert _u32(node, 0x1018, 4) == 0xCAFE0001
+    assert node.sdo.upload(0x1008, 0) == b"CANdidate BL"
+    assert _u32(node, 0x2000, 3) == 0  # no valid FW
+    assert node.sdo.upload(0x2000, 4) == b"\x02"
+
+
+def test_default_versions(make):
+    fake, node = make(state="bl")
+    assert _u32(node, 0x1018, 3) == version_code("0.4.0")
+    assert _u32(node, 0x1018, 4) == 0x12345678
+    fake_fw, node_fw = make(state="fw")
+    assert _u32(node_fw, 0x1018, 3) == version_code("0.5.0")
+
+
+def test_installed_version_follows_the_image(make):
+    fake, node = make(state="bl")
+    assert _u32(node, 0x2000, 3) == 0
+    node.sdo.download(0x1F50, 1, make_app_image(version="0.7.3", payload=2000))
+    assert _u32(node, 0x2000, 3) == version_code("0.7.3")
+    assert node.sdo.upload(0x2000, 4) == b"\x02"
+    fake.refuse_image = True
+    with pytest.raises(SdoAbortedError):
+        node.sdo.download(0x1F50, 1, make_app_image(version="0.8.0", payload=2000))
+    assert _u32(node, 0x2000, 3) == version_code("0.7.3")  # the refused image changes nothing
+
+
+# --- 0x1F51 in the BL ---------------------------------------------------------------------------------------------------
+
+
+def test_start_without_valid_fw_is_refused_with_device_state(make):
+    fake, node = make(state="bl")
+    with pytest.raises(SdoAbortedError) as e:
+        node.sdo.download(0x1F51, 1, b"\x01")
+    assert e.value.code == 0x08000022
+    assert fake.state == "bl"
+
+
+def test_rollback(make):
+    """The started FW does not come up: the IDF bootloader rolls it back and the BL is there again, without a FW."""
+    fake, node = make(state="bl", rollback=True)
+    node.sdo.download(0x1F50, 1, _data(2000))
+    assert _status(node) == 0x00
+    node.sdo.download(0x1F51, 1, b"\x01")  # answered
+    deadline = time.monotonic() + 2
+    while fake.bootups < 1 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert fake.bootups == 1  # the BL's boot-up
+    assert fake.state == "bl"
+    assert "fw" not in fake.states
+    assert not fake.valid
+    assert _status(node) == 0x02
+    assert _u32(node, 0x2000, 3) == 0
+    with pytest.raises(SdoAbortedError) as e:  # a second start is refused: there is no valid FW any more
+        node.sdo.download(0x1F51, 1, b"\x01")
+    assert e.value.code == 0x08000022

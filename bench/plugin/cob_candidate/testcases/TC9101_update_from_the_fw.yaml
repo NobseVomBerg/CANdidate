@@ -1,0 +1,11 @@
+id: "9101"
+name: "Update from the FW"
+desc: "A good image is downloaded while the firmware runs; the firmware runs again afterwards."
+dut: selected
+preconditions:
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
+
+steps:
+  - swdl: {file: candidate_fw.bin}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
+  - sdo_read: {index: "0x2000", sub: "0x04", expect: 1}

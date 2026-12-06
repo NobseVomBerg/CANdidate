@@ -1,0 +1,179 @@
+"""CANdidate on the bench's demo bus: the two apps, the switch between them and the program
+download, so the SWDL page, the flows and the system tests run without a board.
+
+A demo device made from the FW's EDS row starts in its FW with a valid program; one made from
+the BL's row starts in its bootloader without one, like a board fresh from flash_all.py
+without the FW. The objects of the other app are not served: a FW object read in the
+bootloader is refused, as on the board. What the hook does not answer, the demo bus answers
+from the EDS the device was made from.
+
+Not simulated: the time things take, a client abort halfway through (the demo bus hands the
+image over in one piece) and the rollback of a FW that does not confirm itself.
+"""
+from __future__ import annotations
+
+import zlib
+from dataclasses import dataclass
+
+from canopen_bench.bus.interface import SdoResult
+from canopen_bench.plugin import DemoHook
+
+from .download import CLEAR, PRODUCT_BL, PRODUCT_FW, RESET, START, STOP
+from .image import FW_PROJECT, MAX_SIZE, read_image, version_code, whole_image_fault
+
+#: what the simulated apps call themselves
+FW_VERSION = "0.5.0"
+BL_VERSION = "0.4.0"
+
+#: objects only one of the two apps has (docs/object-dictionary.md)
+_FW_ONLY = {0x6200, 0x2100}
+_BL_ONLY = {0x1F50, 0x1F57}
+
+_NO_OBJECT = "0x06020000 object does not exist"
+_DEVICE_STATE = "0x08000022 data cannot be transferred or stored because of the device state"
+_BAD_IMAGE = "0x08000020 data cannot be transferred or stored"
+_FLASH_FAILED = "0x06060000 access failed due to a hardware error"
+_INVALID = "0x06090030 value range of parameter exceeded"
+
+
+@dataclass
+class _Node:
+    file: str          # the EDS row the demo device was made from
+    app: str           # "fw" or "bl"
+    fw_valid: bool
+    fw_version: str
+    fw_crc: int
+    status: int        # 0x1F57:01
+    led: int = 0       # 0x6200:01
+
+
+def _ok(value: str) -> SdoResult:
+    return SdoResult(ok=True, value=value)
+
+
+def _no(abort: str) -> SdoResult:
+    return SdoResult(ok=False, abort=abort)
+
+
+def _ident(text: str) -> tuple[int, int] | None:
+    vendor, _, product = str(text).partition("·")
+    try:
+        return int(vendor, 16), int(product, 16)
+    except ValueError:
+        return None
+
+
+class CandidateDemo(DemoHook):
+    name = "candidate"
+
+    def __init__(self):
+        self._nodes: dict[int, _Node] = {}
+
+    def _node(self, bus, node: int) -> _Node | None:
+        """The simulated CANdidate at ``node``, or None where the demo device is another
+        family's. Made on first use, and anew when a scan made another device of the node."""
+        profile = bus.profile(node)
+        ident = _ident(profile["ident"]) if profile else None
+        if ident not in ((0, PRODUCT_FW), (0, PRODUCT_BL)):
+            self._nodes.pop(node, None)
+            return None
+        known = self._nodes.get(node)
+        if known is None or known.file != profile["file"]:
+            fresh_fw = ident == (0, PRODUCT_FW)
+            known = self._nodes[node] = _Node(
+                file=profile["file"], app="fw" if fresh_fw else "bl", fw_valid=fresh_fw,
+                fw_version=FW_VERSION if fresh_fw else "", fw_crc=0,
+                status=0x00 if fresh_fw else 0x02)
+        return known
+
+    @staticmethod
+    def _restart(bus, node: int) -> None:
+        bus.set_nmt(node, "Pre-Operational")
+        bus.queue_raw(0x700 + node, b"\x00")
+
+    @staticmethod
+    def _refused(n: _Node, index: int) -> bool:
+        return (n.app == "bl" and index in _FW_ONLY) or (n.app == "fw" and index in _BL_ONLY)
+
+    def on_sdo_read(self, bus, node, index, sub):
+        n = self._node(bus, node)
+        if n is None:
+            return None
+        idx, s = int(index, 16), int(sub or "0", 16)
+        if self._refused(n, idx):
+            return _no(_NO_OBJECT)
+        fw = n.app == "fw"
+        version = n.fw_version if fw else BL_VERSION
+        answers = {
+            (0x1018, 1): "0x00000000",
+            (0x1018, 2): f"0x{PRODUCT_FW if fw else PRODUCT_BL:08X}",
+            (0x1018, 3): f"0x{version_code(version):08X}",
+            (0x1008, 0): "CANdidate FW" if fw else "CANdidate BL",
+            (0x100A, 0): version,
+            (0x1F51, 1): "0x01" if fw else "0x00",
+            (0x1F56, 1): f"0x{n.fw_crc:08X}",
+            (0x1F57, 1): f"0x{n.status:02X}",
+            (0x2000, 2): f"0x{version_code(BL_VERSION):08X}",
+            (0x2000, 3): f"0x{version_code(n.fw_version) if n.fw_valid else 0:08X}",
+            (0x2000, 4): "0x01" if fw else "0x02",
+            (0x6200, 1): f"0x{n.led:02X}",
+        }
+        value = answers.get((idx, s))
+        return _ok(value) if value is not None else None
+
+    def on_sdo_write(self, bus, node, index, sub, value):
+        n = self._node(bus, node)
+        if n is None:
+            return None
+        idx, s = int(index, 16), int(sub or "0", 16)
+        if self._refused(n, idx):
+            return _no(_NO_OBJECT)
+        if (idx, s) == (0x6200, 1):
+            n.led = int(value, 16) & 0x01
+            return _ok(value)
+        if (idx, s) != (0x1F51, 1):
+            return None
+        command = int(value, 16)
+        if command not in (STOP, START, RESET, CLEAR):
+            return _no(_INVALID)
+        if n.app == "fw":
+            if command == CLEAR:
+                return _no(_DEVICE_STATE)  # the bootloader's to do (app_update.c)
+            if command == STOP:
+                n.app = "bl"
+            if command != START:
+                self._restart(bus, node)
+            return _ok(value)
+        if command == START:
+            if not n.fw_valid:
+                return _no(_DEVICE_STATE)
+            n.app = "fw"
+        elif command == CLEAR:
+            n.fw_valid, n.fw_version, n.fw_crc, n.status = False, "", 0, 0x02
+        if command in (START, RESET):
+            self._restart(bus, node)
+        return _ok(value)
+
+    def on_sdo_download(self, bus, node, index, sub, data):
+        n = self._node(bus, node)
+        if n is None:
+            return None
+        idx, s = int(index, 16), int(sub or "0", 16)
+        if self._refused(n, idx):
+            return _no(_NO_OBJECT)
+        if (idx, s) != (0x1F50, 1):
+            return None
+        info = read_image(data)
+        if info is None or info.project != FW_PROJECT:
+            n.status = 0x06       # refused at the header: the installed FW stays valid
+            return _no(_BAD_IMAGE)
+        # the header passed: from here on the old FW is gone, as on the board
+        n.fw_valid, n.fw_version, n.fw_crc = False, "", 0
+        if len(data) > MAX_SIZE:
+            n.status = 0x0A
+            return _no(_FLASH_FAILED)
+        if whole_image_fault(data) is not None:
+            n.status = 0x06
+            return _no(_BAD_IMAGE)
+        n.fw_valid, n.fw_version, n.fw_crc, n.status = True, info.version, zlib.crc32(data), 0x00
+        return _ok(str(len(data)))

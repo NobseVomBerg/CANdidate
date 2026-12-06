@@ -1,0 +1,8 @@
+id: "9105"
+name: "Stopped halfway, then a good update"
+desc: "The transfer is stopped at 50 percent, then a good update succeeds. Needs a real bus (the demo bus hands the image over at once)."
+dut: selected
+steps:
+  - candidate.download: {file: candidate_fw.bin, stop_at: "50%", expect_status: "0x02"}
+  - swdl: {file: candidate_fw.bin}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}

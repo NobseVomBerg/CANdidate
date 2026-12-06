@@ -1,0 +1,74 @@
+# CANdidate on CANopen Bench
+
+`plugin/` is the bench plugin `cob-candidate`: an open example of a vendor plugin. It brings
+the two EDS files, object panels, button flows, the system tests and the firmware download
+(CiA 302-3), plus a simulation of both apps for the bench's demo mode. It needs
+`canopen-bench` 1.0.196 or later (the bench reads a device's identity again after its
+boot-up, so the EDS follows the switch between FW and BL).
+
+## Set up a bench
+
+1. Install the plugin into the Python that runs the bench:
+   `pip install -e bench/plugin` (development), or build a wheel with
+   `python -m pip wheel bench/plugin --no-deps -w dist` and upload it under
+   Setup › Extensions. Restart the bench.
+2. Setup › Firmware folder: `firmware/build` of this repository, so the bench finds
+   `candidate_fw.bin` (the system tests name that file). Release assets work too.
+3. Adapter and bitrate (500 kbit/s by default), connect, scan. The node answers on node-ID
+   0x10 as `CANdidate FW` (product code 0x43440001) or `CANdidate BL` (0x43440002); the
+   EDS is assigned by that identity.
+
+## What the plugin contributes
+
+| Part | Where | What |
+|---|---|---|
+| EDS rows | `plugin.py` `seed_eds` | FW and BL, one identity each, no `when` |
+| EDS files | `cob_candidate/eds/` | copies of the generated files until `od_export.py` writes there |
+| Object panels | `cob_candidate/panels/` | LED, device info, program, fault injection; BL: flash status |
+| Buttons | `cob_candidate/flows/` | to bootloader, start FW, factory settings |
+| System tests | `cob_candidate/testcases/` | TC9101–TC9106, see below |
+| Firmware list | `describe_firmware` | claims `candidate_fw` images up to 2 MB; BL images are not claimed |
+| Download | `swdl.py` | the sequence of `download.py` through the bench's bus |
+| Test step | `steps.py` | `candidate.download`: change the image, stop halfway, expect an abort |
+| Demo | `demo.py` | both apps, the switch, the download and its checks on the demo bus |
+
+## Firmware download
+
+`download.py` holds the sequence (docs/milestones/M4-program-download.md): FW to bootloader,
+domain download to 0x1F50:01 with the size announced, 0x1F57 = 0 and 0x1F56 = CRC-32 of the
+file, start, FW answers again. It talks to the node only through a small `Link` (read a
+number, read a text, write one byte, download, sleep) and imports neither the bench nor
+python-canopen, so `tools/update.py` can run the same sequence through python-canopen.
+
+The bench sends the image segmented, never as a block transfer. In the self test that took
+41.1 s for 270 kB (block: 12.6 s); on a real bus with a USB adapter it is slower — measure in
+M5. Stop on the SWDL page ends the transfer; the node waits in its bootloader with 0x1F57 =
+0x02 until the next download.
+
+## System tests
+
+| Id | Test | Needs |
+|---|---|---|
+| 9101 | update from the FW | |
+| 9102 | the same version twice | |
+| 9103 | image of another project: abort 0x08000020, 0x1F57 = 0x06, the old FW still starts | |
+| 9104 | image cut short: abort 0x08000020 at the end, then a good update | an image > 100000 bytes |
+| 9105 | download stopped halfway: 0x1F57 = 0x02, then a good update | a real bus (ERROR on the demo bus) |
+| 9106 | update started in the bootloader | |
+
+All of them leave the node in its FW with a valid program.
+
+## Demo mode
+
+The demo bus makes a device from each enabled EDS row: two from the BL row (in their
+bootloader without a FW, like a board after `flash_all.py --boot bl`) and one from the FW row.
+The hook answers identity, versions, program control and status by state and checks a
+downloaded image the way the bootloader does (header, length, checksum, SHA-256). Not
+simulated: timing, stopping a transfer halfway, the rollback of an unconfirmed FW.
+
+## Tests
+
+`python -m pytest bench/plugin/tests` runs the unit tests of `image.py` and `download.py` with
+plain Python. The bench tests run where `canopen_bench` can be imported: on the demo bus, and
+on a real `CanopenBus` against `tests/fake_node.py` on python-can's virtual bus — the bench's
+segmented download against the simulated bootloader, frame by frame.

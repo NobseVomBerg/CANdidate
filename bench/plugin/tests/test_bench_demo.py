@@ -1,0 +1,198 @@
+"""The plugin in a bench on the demo bus: what the package seeds, the SWDL page's download, the
+switch between the two apps and the negative test step, all without a board."""
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+
+pytest.importorskip("canopen_bench")
+
+import canopen_bench.core as core  # noqa: E402
+from canopen_bench.core import Bench  # noqa: E402
+from canopen_bench.db import Db  # noqa: E402
+from canopen_bench.panelspec import load_panels  # noqa: E402
+from images import make_app_image  # noqa: E402
+
+from cob_candidate.download import PRODUCT_BL, PRODUCT_FW  # noqa: E402
+from cob_candidate.plugin import CandidatePlugin  # noqa: E402
+from cob_candidate.steps import DownloadStep  # noqa: E402
+
+
+@pytest.fixture
+def firmware(tmp_path):
+    folder = tmp_path / "firmware"
+    folder.mkdir()
+    # larger than the 100000 bytes TC9104 keeps of it
+    (folder / "candidate_fw.bin").write_bytes(make_app_image(version="0.6.0", payload=150000))
+    return folder
+
+
+@pytest.fixture
+def bench(tmp_path, firmware, monkeypatch):
+    """A scanned demo bench with only this plugin. The registry orders the rows by file name,
+    so the bootloader's row comes first: nodes 1 and 2 start in their bootloader without a FW,
+    node 3 runs its FW."""
+    monkeypatch.setattr(core, "SCAN_DELAY_S", 0.02)
+    monkeypatch.setattr(core, "EDS_RECHECK_S", 0.0)
+    b = Bench(Db(tmp_path / "demo.db"), plugins=[CandidatePlugin()])
+    b.dispatch("set_adapter", {"adapter": "demo"})
+    b.dispatch("connect_toggle", {})
+    b.paths["fw"] = str(firmware)
+    _run(b, lambda: b.dispatch("scan", {}))
+    return b
+
+
+def _run(bench, start):
+    """Call ``start`` inside an event loop and wait for every task it spawned."""
+    async def go():
+        start()
+        pending = set(bench._tasks)
+        if pending:
+            await asyncio.wait(pending, timeout=10)
+    asyncio.run(go())
+
+
+def _dev(bench, node):
+    return next(d for d in bench.devices if d["node"] == node)
+
+
+def _swdl(bench, node):
+    return asyncio.run(bench._swdl_download("candidate_fw.bin", [node], "sdo", lambda: False))
+
+
+def _step(bench, node, **val):
+    step = DownloadStep()
+    assert step.validate(val) is None
+    return asyncio.run(step.execute(bench, bench.bus, node, val, {}, {}))
+
+
+def _settle(bench):
+    """What the tick loop does after a boot-up: drain the frames, read again what is due."""
+    for _ in range(len(bench.devices) + 1):
+        bench._drain_frames()
+        bench._recheck_eds()
+
+
+def test_the_package_seeds_both_identities_and_their_files(bench):
+    rows = {e["file"]: e for e in bench.db.eds_list()}
+    assert rows["candidate_fw.eds"]["ident"] == "0x0·0x43440001"
+    assert rows["candidate_bl.eds"]["ident"] == "0x0·0x43440002"
+    assert (bench.db.eds_dir / "candidate_fw.eds").is_file()
+    assert [d["eds"] for d in bench.devices] == ["candidate_bl.eds", "candidate_bl.eds",
+                                                 "candidate_fw.eds"]
+
+
+def test_the_firmware_folder_lists_a_candidate_fw_image_and_nothing_else(bench, firmware):
+    plugin = CandidatePlugin()
+    described = plugin.describe_firmware(firmware / "candidate_fw.bin")
+    assert described["ver"] == "0.6.0" and "CRC-32" in described["meta"]
+    (firmware / "candidate_bl.bin").write_bytes(make_app_image(project="candidate_bl"))
+    (firmware / "notes.txt").write_text("not an image")
+    assert plugin.describe_firmware(firmware / "candidate_bl.bin") is None
+    assert plugin.describe_firmware(firmware / "notes.txt") is None
+
+
+def test_the_test_cases_panels_and_flows_load(bench):
+    loaded = {tid: tc for tid, tc in bench.testcases.items() if tid.startswith("91")} \
+        if getattr(bench, "testcases", None) else {}
+    if not loaded:
+        bench._load_testcases(log=False)
+        loaded = {tid: tc for tid, tc in bench.testcases.items() if tid.startswith("91")}
+    assert sorted(loaded) == ["9101", "9102", "9103", "9104", "9105", "9106"]
+    assert all(tc.error is None for tc in loaded.values()), {t: c.error for t, c in loaded.items()}
+    panels = load_panels(CandidatePlugin().object_panels())
+    assert sorted(p.name for p in panels) == ["CANdidate BL", "CANdidate FW"]
+    assert {b["label"] for b in bench._flow_buttons()} >= {
+        "CANdidate: to bootloader", "CANdidate: start FW", "CANdidate: factory settings"}
+
+
+def test_an_update_from_the_fw(bench):
+    node = 3
+    verdict, said = _swdl(bench, node)
+    assert verdict == "ok", said
+    assert bench.swdl_phase[node] == "done" and bench.swdl_prog[node] == 100
+    assert bench.bus.sdo_read(node, "0x100A", "00").value == "0.6.0"
+    assert bench.bus.sdo_read(node, "0x1018", "02").value == f"0x{PRODUCT_FW:08X}"
+
+
+def test_an_update_from_a_bootloader_without_a_fw_starts_it_and_the_eds_follows(bench):
+    node = 1
+    assert _dev(bench, node)["eds"] == "candidate_bl.eds"
+    verdict, said = _swdl(bench, node)
+    assert verdict == "ok", said
+    _settle(bench)
+    dev = _dev(bench, node)
+    assert (dev["eds"], dev["ident"], dev["fw"]) == ("candidate_fw.eds", "0x0·0x43440001", "0.6.0")
+
+
+def test_the_fw_goes_to_its_bootloader_and_back(bench):
+    node = 3
+    assert bench.bus.sdo_write(node, "0x1F51", "01", "0x00").ok
+    _settle(bench)
+    assert _dev(bench, node)["eds"] == "candidate_bl.eds"
+    assert bench.bus.sdo_read(node, "0x6200", "01").abort.startswith("0x06020000")   # FW only
+    assert bench.bus.sdo_write(node, "0x1F51", "01", "0x01").ok
+    _settle(bench)
+    assert _dev(bench, node)["eds"] == "candidate_fw.eds"
+
+
+def test_a_bootloader_without_a_fw_refuses_to_start_it(bench):
+    res = bench.bus.sdo_write(1, "0x1F51", "01", "0x01")
+    assert not res.ok and res.abort.startswith("0x08000022")
+
+
+def test_program_control_answers_like_the_board(bench):
+    clear_in_the_fw = bench.bus.sdo_write(3, "0x1F51", "01", "0x03")
+    assert not clear_in_the_fw.ok and clear_in_the_fw.abort.startswith("0x08000022")
+    for node in (1, 3):                                   # a bootloader and a FW
+        out_of_range = bench.bus.sdo_write(node, "0x1F51", "01", "0x04")
+        assert not out_of_range.ok and out_of_range.abort.startswith("0x06090030")
+
+
+def test_another_project_is_refused_at_the_header_and_the_fw_stays(bench):
+    verdict, said = _step(bench, 3, file="candidate_fw.bin", project="candidate_xx",
+                          expect_abort="0x08000020", expect_status="0x06")
+    assert verdict == "ok", said
+    assert bench.bus.sdo_write(3, "0x1F51", "01", "0x01").ok   # the installed FW still starts
+
+
+def test_a_cut_image_and_a_flipped_bit_are_refused_at_the_end(bench):
+    for change in ({"cut": 5000}, {"flip": 3000}):
+        verdict, said = _step(bench, 3, file="candidate_fw.bin", expect_abort="0x08000020",
+                              expect_status="0x06", **change)
+        assert verdict == "ok", (change, said)
+    assert not bench.bus.sdo_write(3, "0x1F51", "01", "0x01").ok   # the old FW is gone
+
+
+def test_the_step_fails_where_the_node_answers_otherwise(bench):
+    verdict, said = _step(bench, 3, file="candidate_fw.bin", expect_abort="0x08000020")
+    assert verdict == "fail" and "expected abort 0x08000020, got none" in said
+
+
+def test_stopping_halfway_needs_a_bus_that_transfers_in_pieces(bench):
+    verdict, said = _step(bench, 3, file="candidate_fw.bin", stop_at="50%", expect_status="0x02")
+    assert verdict == "error" and "demo bus" in said
+
+
+def test_the_page_refuses_what_is_no_candidate_fw(bench, firmware):
+    (firmware / "candidate_bl.bin").write_bytes(make_app_image(project="candidate_bl"))
+    verdict, said = asyncio.run(bench._swdl_download("candidate_bl.bin", [3], "sdo", lambda: False))
+    assert verdict == "fail"
+    assert any("is no CANdidate firmware image" in log["msg"] for log in bench.logs)
+
+
+def test_product_codes_match_the_seeded_rows():
+    rows = {r["file"]: r["ident"] for r in CandidatePlugin().seed_eds()}
+    assert rows["candidate_fw.eds"].endswith(f"0x{PRODUCT_FW:X}")
+    assert rows["candidate_bl.eds"].endswith(f"0x{PRODUCT_BL:X}")
+
+
+def test_the_system_tests_pass_on_the_demo_bus_except_the_one_that_needs_pieces(bench):
+    for d in bench.devices:
+        d["sel"] = d["node"] == 3
+    bench._load_testcases(log=False)
+    verdicts = {tid: asyncio.run(bench._exec_case(tid))[0]
+                for tid in ("9101", "9102", "9103", "9104", "9105", "9106")}
+    assert verdicts == {"9101": "PASS", "9102": "PASS", "9103": "PASS", "9104": "PASS",
+                        "9105": "ERROR", "9106": "PASS"}

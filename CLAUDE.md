@@ -15,7 +15,9 @@ a task needs; `docs/architecture.md` first.
 - `partitions.csv` — shared flash layout
 - `tools/` — `flash_all.py`, `update.py`, `nanobot-skills/`
 - `tests/` — host tests (pytest), see `docs/testing.md`
-- `bench/` — EDS, plugin, panels, system tests for CANopen Bench
+- `bench/plugin/` — CANopen Bench plugin (wheel `cob-candidate`): EDS, panels,
+  flows, system tests, the shared download sequence. Written by the Bench
+  session (M5); here only `eds/` changes, through `od_export.py`
 - `docs/` — architecture, hardware, OD, testing, `milestones/`, `modules/`
 - `data/` — board pictures (pinout, top/bottom view), one folder per board
 
@@ -37,7 +39,7 @@ python ../tools/od_export.py firmware     # after editing firmware/od/*.xdd
 python tools/flash_all.py --port <p> [--selftest] [--boot fw|bl] [--erase] [--no-build] [--fctry <file>]   # build + flash both apps
 python tools/make_fctry.py --hw-variant <n> --serial <n>   # factory data image build/fctry.bin
 python tools/update.py --interface ixxat --channel 0 --node 0x10 <image.bin>   # needs a bus; tested only against a simulated node
-python -m pytest tests   # host tests: plain Python, no IDF environment, no board
+python -m pytest tests bench/plugin/tests   # host tests: plain Python, no IDF environment, no board
 ```
 
 ## Conventions

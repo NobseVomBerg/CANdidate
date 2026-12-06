@@ -14,7 +14,7 @@ CANdidate.
   `canopen_bench.plugins`. EDS, image format and download sequence change with
   the firmware; the Bench stays vendor-neutral.
 - The Bench session "Vendor-Plugin lokal" writes the plugin. It writes only
-  below `bench/` (not in `bench/eds/`) and commits nothing. This session
+  below `bench/` (not in the package's `eds/`) and commits nothing. This session
   supplies the CANdidate side and reviews.
 - The Bench reads the identity again after a boot-up and reassigns the EDS
   (Bench change). So `seed_eds` has two rows without `when`: 0x0·0x43440001
@@ -38,13 +38,17 @@ The download sequence is one module in the package, written against a small
 interface (read, write, download, wait). Two adapters: `bench.bus` for the
 plugin, python-canopen for `tools/update.py`.
 
-## CANdidate side (this session)
+## CANdidate side (this session, done)
 
-1. `tools/od_export.py` writes the EDS into the package; `bench/eds/` goes
-   away (one place per file).
-2. `tools/update.py` and `tests/test_update.py` use the shared module.
-3. `tests/fake_node.py` serves block and segmented downloads like the real BL
-   (done). It stays in `tests/` unless the plugin needs it in the package.
+1. `tools/od_export.py` writes the EDS into `bench/plugin/cob_candidate/eds/`;
+   `bench/eds/` is gone.
+2. `tools/update.py` runs `cob_candidate.download` through a python-canopen
+   link (block transfer) and checks the file with `cob_candidate.image`
+   before it touches the bus.
+3. `tests/fake_node.py` behaves like the BL for block and segmented
+   downloads: header check, flash status, identity objects, rollback
+   option. The plugin's virtual-bus tests use it.
+4. CI runs `tests` and `bench/plugin/tests` and builds the wheel.
 
 ## System test cases
 
@@ -58,8 +62,20 @@ project, truncated file, abort in the middle followed by a good update.
 - [ ] All system test cases green in one report.
 - [ ] `bench/README.md` is enough to set up a fresh Bench.
 
-## Measured before M5
+## As built (so far)
 
-Self test in loopback (step 43): a segmented download of 270 kB takes 41 s;
-the BL answers the last segment after the image check, 112 ms later. On the
-bus with a USB adapter each segment takes longer.
+- Plugin `cob-candidate` 0.1.0, needs `canopen-bench>=1.0.196` (identity read
+  again after a boot-up, demo hooks know their devices, the node's own abort
+  is reported). Modules: `image`, `download` (shared with `tools/update.py`),
+  `swdl`, `steps` (`candidate.download` for the negative cases), `demo`,
+  `plugin`; two panels, three flow buttons, test cases TC9101 to TC9106.
+- Demo mode of the Bench: TC9101 to TC9104 and TC9106 pass; TC9105 (stop at
+  50 %) needs a bus that transfers in pieces. Against the simulated node on
+  the virtual bus: update from FW and BL, slow image check, wrong CRC,
+  refused image, stop at 50 % followed by a good update.
+- Self test in loopback (step 43): a segmented download of 270 kB takes
+  41 s; the BL answers the last segment after the image check, 112 ms later.
+- Verify in M5, on the bus: the duration of a segmented download, TC9105,
+  and the stop from the Bench. It ends the transfer short (python-canopen
+  sends the last segment) instead of an SDO abort; the BL answers 0x06070013
+  and sets 0x1F57 = 0x02.

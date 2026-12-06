@@ -18,8 +18,10 @@ communication, LED by SDO and PDO, LSS, switching between firmware and
 bootloader, program download by SDO block transfer, refusal of a wrong or
 damaged firmware image, rollback of a firmware that does not come up,
 store / restore of parameters, fault injection
-(emergency, heartbeat pause, SDO delay, bus-off). Not done yet: test on a real bus with CANopen Bench
-(including the update script `tools/update.py`) and the Bench plugin. Progress per milestone is in [docs/](docs/README.md).
+(emergency, heartbeat pause, SDO delay, bus-off). A CANopen Bench plugin
+(`bench/plugin/`) brings EDS files, panels, the firmware download and system
+tests; it has run in the Bench's demo mode only. Not done yet: tests on a real
+bus, including the update script `tools/update.py`. Progress per milestone is in [docs/](docs/README.md).
 
 ## Kurzbeschreibung (Deutsch)
 

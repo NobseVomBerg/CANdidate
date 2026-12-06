@@ -13,8 +13,8 @@
 - The node is tested as a black box through a locally running CANopen Bench
   and a CAN interface. The Bench delivers a bus trace and, for test runs, an
   HTML report.
-- From M5 the plugin package under `bench/plugin/` holds the test cases, the
-  EDS files and the panels (until then the EDS files are in `bench/eds/`).
+- The plugin package under `bench/plugin/` (M5) holds the test cases, the EDS
+  files and the panels; `bench/README.md` says how to set up a Bench.
 - Every function gets system tests, not only the update. A milestone is done
   when its tests are in `bench/tests/` and the report is green.
 - Negative tests belong to each function (wrong image, aborted transfer,
@@ -31,19 +31,22 @@
 
 ## Host tests
 
-`python -m pytest tests` with a plain Python (`pip install -r
-tests/requirements.txt`); no ESP-IDF needed. CI: `.github/workflows/tests.yml`.
+`python -m pytest tests bench/plugin/tests` with a plain Python (`pip install
+-r tests/requirements.txt`); no ESP-IDF needed. CI: `.github/workflows/tests.yml`,
+which also builds the plugin wheel (artifact `cob-candidate-wheel`).
 
 | File | Covers |
 |---|---|
-| `tests/test_update.py` | `tools/update.py` against a simulated node (`tests/fake_node.py`) on python-can's virtual bus: update from the FW and from the BL, `--no-start`, refused image, wrong CRC, missing boot-up |
-| `tests/test_repo.py` | facts in more than one file: partition offsets, product codes, version format, `od_layout.h` and the EDS files against `OD.h` |
+| `tests/test_update.py` | `tools/update.py` against a simulated node (`tests/fake_node.py`) on python-can's virtual bus: update from the FW and from the BL, `--no-start`, refused image, wrong CRC, rollback, the file check before the bus is touched |
+| `tests/test_fake_node_segmented.py` | the simulated node itself: block and segmented download, header check, flash status, identity objects, rollback |
+| `tests/test_repo.py` | facts in more than one file: partition offsets, product codes, version format, `od_layout.h` and the EDS files against `OD.h`, image limits and demo versions of the plugin |
+| `bench/plugin/tests/` | the plugin (written by the Bench session): image reading, download sequence; with an installed Bench also the demo bus and the virtual bus against the simulated node |
 | `tests/test_od_export.py` | the layout number of `tools/od_export.py` |
 | `tests/test_version.py` | `version_parse()`, compiled with the host C compiler (skipped where none is installed, as on the Windows development machine) |
 
-- The simulated node is written for the test, because python-canopen's own
-  SDO server refuses block downloads. It checks the update script, not the
-  node.
+- The simulated node is written for the tests, because python-canopen's own
+  SDO server refuses block downloads. It follows the BL's rules for flash
+  status and header check; it checks the update sequence, not the node.
 - The image header check and the CRC of the BL depend on IDF structures; the
   self test covers them (steps 26, 29, 30).
 

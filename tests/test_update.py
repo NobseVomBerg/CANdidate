@@ -5,6 +5,7 @@ import threading
 import zlib
 
 import pytest
+from images import make_app_image
 
 import fake_node
 import update
@@ -12,14 +13,15 @@ import update
 _counter = itertools.count()
 
 
-def make_image(size):
-    # pseudo-random but reproducible bytes, starts like an IDF image
-    data = bytearray(b"\xe9")
-    x = 12345
-    while len(data) < size:
-        x = (x * 1103515245 + 12345) & 0x7FFFFFFF
-        data.append((x >> 16) & 0xFF)
-    return bytes(data[:size])
+def make_image(payload):
+    """An app image of project candidate_fw, version 0.6.0, with `payload` bytes in its second segment."""
+    return make_app_image(version="0.6.0", payload=payload)
+
+
+def exact_image(size):
+    """An image cut to exactly `size` bytes (at least the 288 of the header check), for the block boundaries. The
+    simulated node looks at the header only."""
+    return make_app_image(version="0.6.0", payload=size)[:size]
 
 
 @pytest.fixture
@@ -61,7 +63,7 @@ def test_update_from_fw(run_update, size):
     assert node.states == ["fw", "bl", "fw"]
     assert node.received == image
     assert node.writes_1f51 == [0, 1]
-    assert "0.4.0" in out
+    assert "firmware 0.6.0 runs" in out  # 0x100A of the FW that was just installed
 
 
 def test_update_from_bl(run_update):
@@ -74,7 +76,7 @@ def test_update_from_bl(run_update):
 
 
 def test_block_boundary(run_update):
-    image = make_image(7 * 127 * 2)
+    image = exact_image(7 * 127 * 2)
     code, node, out = run_update(image, state="bl")
     assert code == 0, out
     assert node.received == image
@@ -82,7 +84,7 @@ def test_block_boundary(run_update):
 
 
 def test_single_sub_block_boundary(run_update):
-    image = make_image(7 * 127)
+    image = exact_image(7 * 127)
     code, node, out = run_update(image, state="bl")
     assert code == 0, out
     assert node.received == image
@@ -112,23 +114,44 @@ def test_refused_image(run_update):
     assert node.flash_status == 0x06
     assert node.writes_1f51 == []
     assert node.state == "bl"
-    assert "SDO abort" in out
+    assert "failed at download" in out and "0x08000020" in out
 
 
 def test_wrong_crc(run_update):
     code, node, out = run_update(make_image(3001), state="bl", wrong_crc=True)
     assert code == 1, out
     assert node.writes_1f51 == []  # no start command
-    assert "does not report a valid program" in out
+    assert "failed at crc" in out
     assert node.state == "bl"
 
 
-def test_missing_bootup(run_update, monkeypatch):
-    monkeypatch.setattr(update, "BOOTUP_TIMEOUT_S", 0.6)
-    code, node, out = run_update(make_image(3001), state="bl", no_bootup=True)
+def test_rollback(run_update, monkeypatch):
+    """The FW does not come up and the IDF bootloader rolls it back: the BL answers again, without a valid FW."""
+    monkeypatch.setattr(update, "BOOTUP_TIMEOUT_S", 1.0)
+    image = make_image(3001)
+    code, node, out = run_update(image, state="fw", rollback=True)
     assert code == 1, out
-    assert node.writes_1f51 == [1]
-    assert node.received == make_image(3001)
+    assert "boot-up" in out
+    assert node.writes_1f51 == [0, 1]
+    assert node.received == image
+    assert node.state == "bl"
+    assert node.flash_status == 0x02
+    assert not node.valid
+
+
+def test_local_check_refuses_bootloader_image(run_update):
+    code, node, out = run_update(make_app_image(project="candidate_bl", payload=3001), state="fw")
+    assert code == 1, out
+    assert "candidate_bl" in out
+    assert node.sdo_requests == 0 and node.received == b"" and node.writes_1f51 == []
+    assert node.states == ["fw"]
+
+
+def test_local_check_refuses_garbage(run_update):
+    code, node, out = run_update(bytes((i * 31 + 7) & 0xFF for i in range(5000)), state="fw")
+    assert code == 1, out
+    assert "not an ESP32 app image" in out
+    assert node.sdo_requests == 0 and node.received == b"" and node.writes_1f51 == []
 
 
 def test_unknown_product(run_update, monkeypatch):
@@ -137,4 +160,26 @@ def test_unknown_product(run_update, monkeypatch):
     code, node, out = run_update(make_image(100), state="bl")
     assert code == 1, out
     assert node.received == b""
-    assert "unexpected product code" in out
+    assert "no CANdidate" in out
+
+
+def test_link_stop_ends_the_transfer(channel):
+    """progress() returning False: Stopped, the node ends the stream (0x1F57 = 0x02), a new download works."""
+    import canopen
+    from cob_candidate.download import Stopped
+
+    node = fake_node.FakeNode(channel, state="bl").start()
+    network = canopen.Network()
+    network.connect(interface="virtual", channel=channel)
+    try:
+        link = update.CanopenLink(network, 0x10)
+        with pytest.raises(Stopped):
+            link.download(0x1F50, 1, make_image(20000), lambda sent, total: sent < 10000, 5.0)
+        assert link._sdo.RESPONSE_TIMEOUT == update.SDO_TIMEOUT_S
+        link.download(0x1F50, 1, make_image(3001), lambda sent, total: True, 5.0)
+        assert node.received == make_image(3001)
+        assert link.read_int(0x1F57, 1) == 0
+    finally:
+        network.disconnect()
+        node.stop()
+    assert node.error is None

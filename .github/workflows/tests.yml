@@ -22,4 +22,14 @@ jobs:
         run: python -m pip install -r tests/requirements.txt
 
       - name: Run host tests
-        run: python -m pytest tests -v -rs
+        run: python -m pytest tests bench/plugin/tests -v -rs
+
+      - name: Build the plugin wheel
+        run: python -m pip wheel --no-deps -w dist bench/plugin
+
+      - name: Upload the plugin wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: cob-candidate-wheel
+          path: dist/*.whl
+          if-no-files-found: error

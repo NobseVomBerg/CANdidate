@@ -4,7 +4,7 @@
     python tools/od_export.py firmware
 
 For every <app>/od/*.xdd this writes OD.c and OD.h next to the .xdd and
-bench/eds/<name>.eds. The CLI path comes from the environment variable
+bench/plugin/cob_candidate/eds/<name>.eds. The CLI path comes from the environment variable
 CANOPENEDITOR_CLI (fallback: C:\\Programs\\CANopenEditor\\net481\\EDSSharp.exe).
 """
 
@@ -71,12 +71,12 @@ def main():
     if not Path(cli).exists():
         sys.exit(f"CANopenEditor CLI not found: {cli} (set CANOPENEDITOR_CLI)")
 
-    eds_dir = REPO / "bench" / "eds"
+    eds_dir = REPO / "bench" / "plugin" / "cob_candidate" / "eds"
     eds_dir.mkdir(parents=True, exist_ok=True)
     for xdd in xdds:
         run_cli(cli, xdd, xdd.parent / "OD.c", "CanOpenNodeV4")
         run_cli(cli, xdd, eds_dir / (xdd.stem + ".eds"), "ElectronicDataSheet")
-        print(f"{xdd.name}: OD.c, OD.h, bench/eds/{xdd.stem}.eds written")
+        print(f"{xdd.name}: OD.c, OD.h, bench/plugin/cob_candidate/eds/{xdd.stem}.eds written")
     write_layout(app)
 
 

@@ -16,13 +16,16 @@ import can
 NODE_ID = 0x10
 PRODUCT_FW = 0x43440001
 PRODUCT_BL = 0x43440002
-VERSION_FW = "0.4.0"
-VERSION_BL = "0.3.0"
+# Versions of a fresh node (the current release). 0x100A, 0x1018:03 and 0x2000:03 then follow fw_version and
+# bl_version; a stored image sets fw_version to its own version, as on the board.
+VERSION_FW = "0.5.0"
+VERSION_BL = "0.4.0"
 SWITCH_DELAY_S = 0.1  # 100 ms between the answer to 0x1F51 and the boot-up
 BLKSIZE = 127
 
 ABORT_NO_OBJECT = 0x06020000
 ABORT_GENERAL = 0x08000020
+ABORT_DEVICE_STATE = 0x08000022  # the real BL returns ODR_DATA_DEV_STATE for 0x1F51 = 1 without a valid FW
 ABORT_CRC = 0x05040004
 ABORT_BAD_VALUE = 0x06090030
 ABORT_COMMAND = 0x05040001
@@ -35,9 +38,28 @@ JUDGE_BYTES = 896  # the real node judges the image header when its 900-byte buf
 SEGMENT_TIMEOUT_S = 1.0
 
 
+def version_code(text):
+    major, minor, patch = (int(part) for part in text.split("."))
+    return major << 16 | minor << 8 | patch
+
+
+def header_ok(data):
+    """The header check of bootloader_app/main/bl_image.c on the first 288 bytes (image header, segment header, app
+    descriptor): ESP image magic, chip ESP32, app descriptor magic, project name candidate_fw."""
+    if len(data) < 288:
+        return False
+    project = bytes(data[80:112]).split(b"\0", 1)[0]
+    return (
+        data[0] == 0xE9
+        and int.from_bytes(data[12:14], "little") == 0
+        and int.from_bytes(data[32:36], "little") == 0xABCD5432
+        and project == b"candidate_fw"
+    )
+
+
 class FakeNode:
     def __init__(self, channel, state="fw", node_id=NODE_ID, refuse_image=False, wrong_crc=False, no_bootup=False,
-                 end_delay_s=0):
+                 end_delay_s=0, fw_version=VERSION_FW, bl_version=VERSION_BL, serial=0x12345678, rollback=False):
         assert state in ("fw", "bl")
         self.channel = channel
         self.state = state
@@ -46,20 +68,25 @@ class FakeNode:
         self.wrong_crc = wrong_crc
         self.no_bootup = no_bootup
         self.end_delay_s = end_delay_s  # segmented download: pause before the answer to the last segment
+        self.fw_version = fw_version  # of the installed FW; a stored image replaces it with its own version
+        self.bl_version = bl_version
+        self.serial = serial
+        self.rollback = rollback  # a started FW does not come up: the BL is back after SWITCH_DELAY_S
         # recorded for the tests
         self.received = b""  # bytes of the last good block download
         self.writes_1f51 = []  # every value written to 0x1F51:01
         self.states = [state]  # states over time, e.g. ["fw", "bl", "fw"]
         self.bootups = 0
+        self.sdo_requests = 0  # frames the client sent to the node's SDO server
         # program state of the BL
-        self.valid = False
+        self.valid = state == "fw"  # a running FW is an installed one
         self.crc = 0
-        self.flash_status = 0x02
+        self.flash_status = 0x00 if self.valid else 0x02
         self.error = None  # exception in the thread, if any
         self._bus = None
         self._thread = None
         self._stop = threading.Event()
-        self._switch = None  # (time, new state, send boot-up)
+        self._switch = None  # (time, new state, send boot-up, FW rolled back)
         self._block = None  # running block download
         self._seg = None  # running segmented download
         self._finish = None  # last handover accepted, waiting for end_delay_s: {at, data, reply}
@@ -89,7 +116,9 @@ class FakeNode:
 
     # --- helpers ---------------------------------------------------------------------------------------------------
     def _send(self, cob_id, data):
-        self._bus.send(can.Message(arbitration_id=cob_id, data=bytes(data).ljust(8, b"\0")[:8], is_extended_id=False))
+        # SDO frames have 8 bytes; NMT error control (boot-up, heartbeat) has exactly 1 (CiA 301)
+        data = bytes(data) if cob_id == 0x700 + self.node_id else bytes(data).ljust(8, b"\0")[:8]
+        self._bus.send(can.Message(arbitration_id=cob_id, data=data, is_extended_id=False))
 
     def _tx(self, data):
         self._send(0x580 + self.node_id, data)
@@ -109,13 +138,25 @@ class FakeNode:
         return PRODUCT_FW if self.state == "fw" else PRODUCT_BL
 
     def _version(self):
-        return (VERSION_FW if self.state == "fw" else VERSION_BL).encode("ascii")
+        return (self.fw_version if self.state == "fw" else self.bl_version).encode("ascii")
 
     def _value(self, index, sub):
         """Bytes of a readable object, None if it does not exist."""
         fw = self.state == "fw"
         if (index, sub) == (0x1018, 2):
             return struct.pack("<I", self._product)
+        if (index, sub) == (0x1018, 1):
+            return struct.pack("<I", 0)
+        if (index, sub) == (0x1018, 3):
+            return struct.pack("<I", version_code(self.fw_version if fw else self.bl_version))
+        if (index, sub) == (0x1018, 4):
+            return struct.pack("<I", self.serial)
+        if (index, sub) == (0x1008, 0):
+            return b"CANdidate FW" if fw else b"CANdidate BL"
+        if (index, sub) == (0x2000, 3):
+            return struct.pack("<I", version_code(self.fw_version) if fw or self.valid else 0)
+        if (index, sub) == (0x2000, 4):
+            return bytes([1 if fw else 2])
         if (index, sub) == (0x1F51, 1):
             return bytes([1 if fw else 0])
         if (index, sub) == (0x1F56, 1):
@@ -133,14 +174,18 @@ class FakeNode:
         try:
             while not self._stop.is_set():
                 if self._switch is not None and time.monotonic() >= self._switch[0]:
-                    _, new_state, bootup = self._switch
+                    _, new_state, bootup, rolled_back = self._switch
                     self._switch = None
+                    if rolled_back:  # the IDF bootloader found the new FW not confirmed and went back to the BL
+                        self.valid = False
+                        self.flash_status = 0x02
                     self._set_state(new_state, bootup)
                 self._tick()
                 msg = self._bus.recv(timeout=0.01)
                 if msg is None or msg.is_remote_frame:
                     continue
                 if msg.arbitration_id == 0x600 + self.node_id:
+                    self.sdo_requests += 1
                     self._on_sdo(bytes(msg.data))
         except Exception as e:  # noqa: BLE001 - reported to the test through .error
             self.error = e
@@ -150,6 +195,9 @@ class FakeNode:
         if self._finish is not None and cmd == 0:
             return  # the last handover is being checked; segments are not looked at
         if self._block is not None and self._block["phase"] == "data":
+            if d[0] == 0x80:  # client abort (sequence number 0 is no segment): no answer
+                self._end_stream()
+                return
             self._on_block_segment(d)
             return
         if cmd == 0 and self._seg is not None:
@@ -226,14 +274,17 @@ class FakeNode:
                 self._abort(index, sub, ABORT_BAD_VALUE)
                 return
             self._tx(b"\x60" + struct.pack("<HB", index, sub))
-            self._switch = (time.monotonic() + SWITCH_DELAY_S, "bl", True)
+            self._switch = (time.monotonic() + SWITCH_DELAY_S, "bl", True, False)
         else:
             if v == 1:
                 if not self.valid:
-                    self._abort(index, sub, ABORT_GENERAL)
+                    self._abort(index, sub, ABORT_DEVICE_STATE)
                     return
                 self._tx(b"\x60" + struct.pack("<HB", index, sub))
-                self._switch = (time.monotonic() + SWITCH_DELAY_S, "fw", True)
+                if self.rollback:
+                    self._switch = (time.monotonic() + SWITCH_DELAY_S, "bl", True, True)
+                else:
+                    self._switch = (time.monotonic() + SWITCH_DELAY_S, "fw", True, False)
             elif v == 0:
                 self._tx(b"\x60" + struct.pack("<HB", index, sub))
             else:
@@ -252,9 +303,10 @@ class FakeNode:
             self._started = False
             self.flash_status = 0x02
 
-    def _judge(self, index, sub):
-        """The first handover to the BL. False: the header is refused (abort sent, the installed FW is untouched)."""
-        if self.refuse_image:
+    def _judge(self, index, sub, data):
+        """The first handover to the BL, with the bytes it gets. False: the header is refused (abort sent, the installed
+        FW is untouched)."""
+        if self.refuse_image or not header_ok(data):
             self.flash_status = 0x06
             self._abort(index, sub, ABORT_GENERAL)
             self._seg = None
@@ -281,6 +333,9 @@ class FakeNode:
     def _store(self, data):
         self.received = data
         self.valid = True
+        version = bytes(data[48:80]).split(b"\0", 1)[0].decode("ascii", "replace")  # app descriptor: version
+        if len(version.split(".")) == 3 and all(p.isdigit() for p in version.split(".")):
+            self.fw_version = version
         self.crc = zlib.crc32(data) & 0xFFFFFFFF
         self.flash_status = 0x00
         self._started = False
@@ -328,7 +383,7 @@ class FakeNode:
         # first handover to the BL: when the 900-byte buffer is full (896 bytes), or at the last segment
         if not s["judged"] and (len(s["data"]) >= JUDGE_BYTES or last):
             s["judged"] = True
-            if not self._judge(s["index"], s["sub"]):
+            if not self._judge(s["index"], s["sub"], s["data"]):
                 return
         if last:
             self._complete(bytes(s["data"]), reply)
@@ -372,7 +427,7 @@ class FakeNode:
             # the buffer is handed to the BL between sub-blocks; the last sub-block is handled at the block end
             if not b.get("last_ok") and not b["judged"] and b["ackseq"] == BLKSIZE:
                 b["judged"] = True
-                if not self._judge(b["index"], b["sub"]):
+                if not self._judge(b["index"], b["sub"], b["data"]):
                     return
             b["subblocks"] += 1
             self._tx(bytes([0xA2, b["ackseq"], BLKSIZE]))
@@ -393,6 +448,6 @@ class FakeNode:
             self._abort(b["index"], b["sub"], err)
             self._end_stream()
             return
-        if not b["judged"] and not self._judge(b["index"], b["sub"]):
+        if not b["judged"] and not self._judge(b["index"], b["sub"], data):
             return
         self._complete(data, b"\xA1" + b"\0" * 7)

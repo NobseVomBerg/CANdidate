@@ -1,11 +1,12 @@
 # Versioning
 
-Three version numbers, all `major.minor.patch`.
+Four version numbers, all `major.minor.patch`.
 
 | Version | Source of truth | Identifies |
 |---|---|---|
 | FW version | `firmware/version.txt` | the firmware app image |
 | BL version | `bootloader_app/version.txt` | the bootloader app image |
+| Plugin version | `bench/plugin/pyproject.toml` | the CANopen Bench plugin wheel; raised with every change of the plugin, independent of BL and FW |
 | Project version | git tag `vX.Y.Z` | one state of the whole repo (docs, tools, Bench files, both apps) |
 
 ## App versions (BL, FW)

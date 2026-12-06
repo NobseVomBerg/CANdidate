@@ -9,8 +9,9 @@ Two ODs: `bootloader_app/od/candidate_bl.xdd` and `firmware/od/candidate_fw.xdd`
   Do not go through an EDS import: it loses CANopenNode's count labels.
 - `python tools/od_export.py <app>` runs the editor's CLI (`EDSSharp.exe`,
   path in `CANOPENEDITOR_CLI`) and writes `OD.c` / `OD.h` next to the `.xdd`
-  and the EDS to `bench/eds/`. Generated files are committed and never edited
-  by hand.
+  with `od_layout.h`, and the EDS into the Bench plugin package
+  (`bench/plugin/cob_candidate/eds/`). Generated files are committed and never
+  edited by hand.
 - Unused objects of the DS301 profile stay in the `.xdd` with the editor's
   disabled flag.
 

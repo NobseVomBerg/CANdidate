@@ -1,0 +1,8 @@
+id: "9102"
+name: "Same version again"
+desc: "The same image is downloaded twice in a row; the firmware runs afterwards."
+dut: selected
+steps:
+  - swdl: {file: candidate_fw.bin}
+  - swdl: {file: candidate_fw.bin}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}

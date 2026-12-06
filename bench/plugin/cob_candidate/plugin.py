@@ -1,0 +1,78 @@
+"""The plugin's entry point: what the bench reads from the package once at its start."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from canopen_bench.plugin import BenchPlugin, DemoHook, StepType, SwdlStrategy
+
+from .image import FW_PROJECT, MAX_SIZE, read_image
+
+HERE = Path(__file__).resolve().parent
+
+
+class CandidatePlugin(BenchPlugin):
+    name = "candidate"
+
+    def seed_eds(self) -> list[dict]:
+        # Two identities, no "when": the bootloader answers under a product code of its own,
+        # and the bench reads the identity again after every boot-up.
+        return [
+            {"file": "candidate_fw.eds", "dev": "CANdidate FW", "ident": "0x0·0x43440001",
+             "code": "CFW", "enabled": True},
+            {"file": "candidate_bl.eds", "dev": "CANdidate BL", "ident": "0x0·0x43440002",
+             "code": "CBL", "enabled": True},
+        ]
+
+    def eds_dirs(self) -> list[Path]:
+        return [HERE / "eds"]
+
+    def object_panels(self) -> list[Path]:
+        return sorted((HERE / "panels").glob("*.panel.yaml"))
+
+    def flow_dirs(self) -> list[Path]:
+        return [HERE / "flows"]
+
+    def testcase_dirs(self) -> list[Path]:
+        return [HERE / "testcases"]
+
+    def describe_firmware(self, path: Path) -> dict | None:
+        """A CANdidate FW image: its version and what the app descriptor says about the build.
+        A bootloader image is not claimed — the bootloader takes only candidate_fw over CAN."""
+        try:
+            if path.stat().st_size > MAX_SIZE:
+                return None
+            data = path.read_bytes()
+        except OSError:
+            return None
+        info = read_image(data)
+        if info is None or info.project != FW_PROJECT:
+            return None
+        return {"ver": info.version,
+                "meta": f"CANdidate FW · {info.size // 1024} kB · built {info.built} · "
+                        f"IDF {info.idf} · CRC-32 0x{info.crc32:08X}"}
+
+    def swdl_strategy(self) -> SwdlStrategy | None:
+        from .swdl import CandidateSwdl
+        return CandidateSwdl()
+
+    def demo_hooks(self) -> list[DemoHook]:
+        from .demo import CandidateDemo
+        return [CandidateDemo()]
+
+    def step_types(self) -> list[StepType]:
+        from .steps import DownloadStep
+        return [DownloadStep()]
+
+    def emcy_codes(self) -> dict[int, str]:
+        # sent by the bootloader whenever it runs in place of the chosen FW; the extra bytes
+        # carry 0x1F57 (then 0x02)
+        return {0x6200: "the bootloader runs instead of the FW — the image failed the check at "
+                        "boot, or the FW did not confirm itself and was rolled back"}
+
+    def mcp_instructions(self) -> str:
+        return ("CANdidate is an ESP32 CANopen reference node with two apps under one node-ID: "
+                "the FW (product code 0x43440001) and its bootloader (0x43440002). The firmware "
+                "download follows CiA 302-3 (0x1F50 data, 0x1F51 control, 0x1F56 CRC-32, "
+                "0x1F57 flash status); the swdl tool runs it, from the FW or the bootloader. "
+                "0x2100 injects faults: :01 an EMCY code, :02 a heartbeat pause, :03 an SDO "
+                "delay, :04 = 1 a bus-off.")
