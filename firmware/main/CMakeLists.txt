@@ -1,6 +1,6 @@
 idf_component_register(SRCS "main.c" "app_update.c" "app_led.c" "app_fault.c" "selftest_steps.c"
                        INCLUDE_DIRS "."
-                       PRIV_REQUIRES candidate_common co_port_esp32 esp_system esp_timer)
+                       PRIV_REQUIRES candidate_common co_port_esp32 esp_system esp_timer app_update)
 
 # co_selftest.c in co_port_esp32 calls selftest_app_run() of this component: keep it for the linker
 if(CANDIDATE_SELFTEST)

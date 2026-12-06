@@ -17,6 +17,8 @@ typedef struct {
     void (*on_init)(CO_t *co);
     /* From the 1 ms task, OD locked. May be NULL. */
     void (*on_1ms)(CO_t *co);
+    /* After CO_CANsetNormalMode, on every communication reset: the stack is running. May be NULL. */
+    void (*on_running)(CO_t *co);
 } co_app_config_t;
 
 /* Reads node-ID and bitrate from persistence, starts the CANopen tasks. persist_init() comes first. */

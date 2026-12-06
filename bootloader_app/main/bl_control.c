@@ -126,14 +126,20 @@ static void led_task(void *arg)
 
 void bl_control_init(void)
 {
-    s_rejected = fwstate_fw_selected();
+    bool selected = fwstate_fw_selected();
+    bool rolled_back = fwstate_fw_rolled_back();
+    s_rejected = selected || rolled_back;
     s_fw_valid = fwstate_verify_fw() == ESP_OK;
 
     fw_state_t state;
     if (s_rejected) {
         state = FW_STATE_INVALID;
         s_flash_status = BL_FLASH_NO_VALID_PROGRAM;
-        ESP_LOGE(TAG, "otadata selects ota_0 but the bootloader app runs: the FW was rejected");
+        if (rolled_back) {
+            ESP_LOGE(TAG, "the FW was not confirmed and the IDF bootloader rolled it back");
+        } else {
+            ESP_LOGE(TAG, "otadata selects ota_0 but the bootloader app runs: the FW was rejected");
+        }
     } else if (s_fw_valid) {
         state = FW_STATE_VALID;
         s_flash_status = BL_FLASH_OK;

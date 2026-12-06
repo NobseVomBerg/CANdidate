@@ -6,7 +6,7 @@ useful device under test for CANopen Bench.
 **Needs:** M4. Each block is independent. Blocks A, B, C and E are done before
 M5 and accepted by the self test; their system tests follow with M5.
 
-Versions with A and B: BL 0.3.0, FW 0.4.0.
+Versions with A and B: BL 0.3.0, FW 0.4.0; with D: BL 0.4.0, FW 0.5.0.
 
 ## A. Store / restore (0x1010, 0x1011), both apps
 
@@ -70,11 +70,30 @@ the images as `candidate_<app>_<version>_<board>.bin`.
 `.github/workflows/tests.yml` runs the host tests
 ([testing.md](../testing.md)).
 
+## D. App rollback
+
+A FW that starts but never gets its CANopen stack running is replaced by the
+BL at the next reset. It works with one OTA slot: the IDF bootloader marks an
+unconfirmed image as aborted and then has no valid selection, so it starts
+`factory` (checked in `bootloader_utility.c` of IDF v6.1.1).
+
+- `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y` in `cmake/common.defaults`.
+- BL: 0x1F51 = 1 selects `ota_0` as before; the IDF marks it "new", the IDF
+  bootloader "pending" at the first start.
+- FW: `co_app` gets the hook `on_running` (after `CO_CANsetNormalMode`, each
+  communication reset). The FW calls `fwstate_confirm_fw()` there: if the
+  running image is pending it is marked valid, otherwise nothing is written.
+- BL at start: `fwstate_fw_rolled_back()` (state of `ota_0` is "aborted")
+  counts like a rejected image: `fw_state` invalid, emergency 0x6200,
+  0x1F57 = 0x02, start refused until a new download or a clear.
+- FW: an image that is still pending 10 s after the start restarts by itself
+  (`confirm_timeout` in `main.c`). Without it a FW whose CANopen start failed
+  would stay alive and never be replaced.
+- An image selected by `flash_all.py` has no state and is never rolled back.
+- Versions: BL 0.4.0, FW 0.5.0.
+
 ## Open blocks
 
-- **D. App rollback (optional):** `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`; the
-  FW confirms itself once it reaches NMT pre-operational. Only if it works
-  with one OTA slot (architecture.md §2).
 - **F. Module template:** write the first real module after
   [modules/_template.md](../modules/_template.md); adjust the template.
 - **G. README:** quick start (wire, flash, update), once the bus tests are done.
@@ -90,11 +109,13 @@ the images as `candidate_<app>_<version>_<board>.bin`.
 | 38 store parameters | wrong signature refused; 0x1017 = 400, LED on and stored, "save"; restart |
 | 39 stored parameters | after restart heartbeat 400 ms, 0x1017 = 400; "load"; restart |
 | 40 defaults restored | heartbeat 1000 ms, LED state 0, node-ID 0x10; `SELFTEST PASS` |
+| 41 fw pending, not confirmed | (after step 21) FW started by the BL with the confirmation switched off: image state pending; the FW restarts by itself after 10 s |
+| 42 rollback to bl | the BL runs, image state aborted, emergency 0x6200, 0x1F57 = 0x02, `fw_state` invalid, start refused |
 
 ## Acceptance
 
 - [x] Both apps build without warnings from own code, normal and self test.
-- [x] Self test: all 40 steps ok.
+- [x] Self test: all 42 steps ok.
 - [x] Factory data: an image from `make_fctry.py` changes 0x2000:01 and
       0x1018:04 (seen in the start log).
 - [x] CI run on GitHub is green.
@@ -114,3 +135,8 @@ in `bench/tests/06_template.yaml`.
 - Factory data on the board: variant 7 and serial 0xC0FFEE01 from the image,
   variant 1 and the MAC serial again after `--erase`.
 - CI: the first run on GitHub was green and uploaded both images.
+- Rollback: steps 41 and 42 pass. The unconfirmed FW restarted by itself
+  10.3 s after its start; the IDF bootloader then logs only `Defaulting to
+  factory image`. The IDF bootloader grew to 0x6b60 of 0x7000 bytes.
+- The SDO delay lasts one tick more than asked for: a FreeRTOS delay of n
+  ticks can end one tick early, and step 36 once measured 199 ms.

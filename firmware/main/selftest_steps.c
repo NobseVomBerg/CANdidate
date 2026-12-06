@@ -12,6 +12,7 @@
  *  12  the FW that the BL received by SDO (M4, step 33), then M6 steps 34 to 38 (fault injection, save)
  *  13  step 39: saved parameters are back, "load" (restore defaults)
  *  14  step 40: defaults restored; end of the run
+ *  15  step 41: FW started by the BL with the confirmation skipped (M6 block D): image pending; restart
  */
 
 #include "sdkconfig.h"
@@ -25,6 +26,8 @@
 #include "freertos/task.h"
 
 #include "esp_log.h"
+#include "esp_ota_ops.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 
 #include "board.h"
@@ -39,6 +42,18 @@
 #define FLOOD_FRAMES 200
 
 static const char *TAG = "selftest_fw";
+
+#define STAGE_PENDING 15
+
+/* Called from main.c before the self-test task has run: the stage comes from NVS. Only after a software restart (the
+ * start by the BL), so that a stage left over by a hard reset cannot keep the FW unconfirmed. */
+bool selftest_skip_confirm(void)
+{
+    uint32_t stage = 0, failed = 0;
+
+    persist_get_selftest(&stage, &failed);
+    return stage == STAGE_PENDING && esp_reset_reason() == ESP_RST_SW;
+}
 
 static volatile bool s_writer_run;
 static volatile uint32_t s_writer_count;
@@ -361,6 +376,31 @@ static void step_fw_runs(int n, const char *name)
     st_report(n, name, ok, "boot=%d 0x1F51=%lu running=%lu", boot, (unsigned long)control, (unsigned long)running);
 }
 
+/* 19 only: the image that the BL started has confirmed itself (on_running in main.c) */
+static void step_fw_started_by_bl(void)
+{
+    uint32_t control = 99, running = 0;
+    esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
+    bool boot = st_wait_bootup(st_node_id(), 3000);
+    bool ok = boot && !fwstate_running_is_bl() && st_sdo_read_u32(0x1F51, 1, &control) == 0 && control == 1
+              && st_sdo_read_u32(0x2000, 4, &running) == 0 && running == 1;
+    bool got_state = esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK;
+    bool confirmed = !fwstate_fw_pending() && got_state && state == ESP_OTA_IMG_VALID;
+    st_report(19, "fw started by the bl", ok && confirmed, "boot=%d 0x1F51=%lu running=%lu confirmed=%d (state %d)", boot,
+              (unsigned long)control, (unsigned long)running, confirmed, (int)state);
+}
+
+/* 41 (stage 15): the FW started by the BL with the confirmation switched off: the image is pending */
+static void step_fw_pending(void)
+{
+    uint32_t running = 0;
+    bool boot = st_wait_bootup(st_node_id(), 3000);
+    bool pending = fwstate_fw_pending();
+    bool ok = boot && !fwstate_running_is_bl() && st_sdo_read_u32(0x2000, 4, &running) == 0 && running == 1;
+    st_report(41, "fw pending, not confirmed", ok && pending, "boot=%d running=%lu pending=%d", boot,
+              (unsigned long)running, pending);
+}
+
 /* 33 (stage 12): the FW that the BL received by SDO runs; its 0x1F56 is the CRC-32 of the image */
 static void step_fw_after_download(void)
 {
@@ -579,7 +619,7 @@ void selftest_app_run(uint32_t stage)
     }
 
     case 6:
-        step_fw_runs(19, "fw started by the bl");
+        step_fw_started_by_bl();
         st_goto_stage(7);
         break;
 
@@ -605,6 +645,15 @@ void selftest_app_run(uint32_t stage)
 
     case 14:
         step_defaults_restored();
+        st_finish();
+        break;
+
+    case STAGE_PENDING:
+        step_fw_pending();
+        /* no restart from here: the FW must restart by itself when the confirmation timeout passes (main.c) */
+        st_set_stage(16);
+        vTaskDelay(pdMS_TO_TICKS(15000));
+        st_report(41, "fw pending, not confirmed", false, "no restart after the confirmation timeout");
         st_finish();
         break;
 

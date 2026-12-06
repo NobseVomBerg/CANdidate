@@ -21,6 +21,9 @@ esp_err_t fwstate_select_bl(void); /* erase otadata */
 esp_err_t fwstate_invalidate_fw(void); /* erase the first sector of ota_0 */
 uint32_t fwstate_fw_version(void); /* coded version from the ota_0 image header, 0 if invalid */
 uint32_t fwstate_bl_version(void); /* same for factory */
+bool fwstate_fw_rolled_back(void); /* image state of ota_0 is ESP_OTA_IMG_ABORTED (not confirmed, rolled back) */
+bool fwstate_fw_pending(void);     /* image state of ota_0 is ESP_OTA_IMG_PENDING_VERIFY */
+esp_err_t fwstate_confirm_fw(void); /* running image pending: mark it valid; otherwise no flash write */
 
 #ifdef __cplusplus
 }

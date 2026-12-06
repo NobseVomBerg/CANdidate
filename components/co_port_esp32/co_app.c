@@ -94,6 +94,9 @@ static bool comm_reset(uint16_t tx_hold_ms)
     CO_CANsetNormalMode(s_co->CANmodule);
     ESP_LOGI(TAG, "running: node-ID 0x%02x, %u kbit/s%s", active_node_id, s_pending_bitrate,
              s_co->nodeIdUnconfigured ? " (node-ID unconfigured)" : "");
+    if (s_cfg.on_running != NULL) {
+        s_cfg.on_running(s_co);
+    }
     return true;
 }
 

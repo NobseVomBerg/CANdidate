@@ -11,7 +11,9 @@ recreated from them: read only what the task needs.
 
 | File | Content | Read when |
 |---|---|---|
-| [architecture.md](architecture.md) | All design decisions: boot chain, flash layout, persistence, CAN port, update flow, LSS | always first |
+| [architecture.md](architecture.md) | All design decisions: boot chain, flash layout, update flow, recovery, LSS; persistence and CAN port in short | always first |
+| [persistence.md](persistence.md) | NVS keys, defaults, stored OD block, factory data | touching stored data |
+| [can-port.md](can-port.md) | Driver on `esp_twai`: calls, tasks, bus-off, TX overflow | touching the CAN driver |
 | [hardware.md](hardware.md) | Boards, pin profiles, transceiver wiring | touching pins or adding a board |
 | [object-dictionary.md](object-dictionary.md) | OD of BL and FW, identity, OD tooling | touching an OD or EDS |
 | [versioning.md](versioning.md) | BL, FW and project versions, when to raise them, tags | changing a version, tagging |
@@ -29,7 +31,7 @@ recreated from them: read only what the task needs.
 | [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | self test done; recovery pin and Bench test open |
 | [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | self test done; `update.py` on a real bus open |
 | [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | open |
-| [M6](milestones/M6-template.md) | Store/restore, fault injection, CI, module template | store/restore, fault injection, factory data: self test done; CI runs; rollback, module, README open |
+| [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, module template | store/restore, fault injection, factory data, rollback: self test done; CI runs; module, README open |
 
 Set the status to `in progress` / `done` in the same change that does the work.
 

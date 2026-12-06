@@ -48,6 +48,7 @@ Three version numbers, all `major.minor.patch`.
 | M3 done (BL app, boot chain) | 0.3.0 | 0.1.0 | 0.2.0 |
 | M4 done (program download) | 0.4.0 | 0.2.0 | 0.3.0 |
 | M6 blocks A, B, C, E (store/restore, fault injection, factory data, CI) | 0.5.0 | 0.3.0 | 0.4.0 |
+| M6 block D (app rollback) | 0.6.0 | 0.4.0 | 0.5.0 |
 | M5 done (Bench integration, all system tests green) | 1.0.0 | 1.0.0 | 1.0.0 |
 
 The table is a guide: the rules above decide, and a number is never reused.

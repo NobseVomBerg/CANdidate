@@ -146,7 +146,8 @@ static void dispatch_frame(const rx_item_t *item)
 #endif
     uint16_t delay_ms = s_rx_delay_ms;
     if (delay_ms > 0 && item->ident == s_rx_delay_ident) {
-        vTaskDelay(pdMS_TO_TICKS(delay_ms)); /* all reception waits, the RX mutex is held */
+        /* one tick more: a delay of n ticks ends up to one tick early. All reception waits, the RX mutex is held. */
+        vTaskDelay(pdMS_TO_TICKS(delay_ms) + 1);
     }
     if (m == NULL || !m->CANnormal) {
         return;

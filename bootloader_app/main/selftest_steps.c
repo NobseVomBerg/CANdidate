@@ -6,7 +6,8 @@
  *   0  a fresh run starts in the BL after a hard reset: select the FW and restart (the FW runs stages 0 to 3)
  *   4  BL after the stop over 0x1F51 in the FW (step 17), restart
  *   5  BL after that restart (step 18), then 0x1F51 = 1 starts the FW (stage 6)
- *   8  BL after the second stop (step 21), corrupts ota_0 and selects it (step 22), restart: the IDF bootloader falls
+ *   8  BL after the second stop (step 21), 0x1F51 = 1 starts the FW unconfirmed (stage 15 in the FW, step 41)
+ *  16  BL after the rollback (step 42), corrupts ota_0 and selects it (step 22), restart: the IDF bootloader falls
  *      back to the factory app
  *   9  BL after the fallback: rejected FW reported (step 23), 0x1F51 = 3 clears it (step 24); M4: downloads of a wrong
  *      image (26) and of the FW copy with a client abort (27), restart
@@ -107,27 +108,57 @@ static void step_corrupt(void)
               "select=%d erase=%d write=%d verify=%d (must fail) otadata_selects_ota_0=%d", sel, er, wr, ver, selected);
 }
 
-/* 23 / 24 (stage 9): rejected FW after the fallback of the IDF bootloader, then clear */
-static void step_rejected_and_clear(void)
+/* Collects the boot-up and the emergency after a start; they come in either order */
+static void wait_bootup_and_emcy(bool *got_boot, bool *got_emcy, uint32_t *emcy_code, uint32_t *emcy_reg,
+                                 uint32_t *emcy_info)
 {
     st_frame_t f;
-    bool got_boot = false, got_emcy = false;
-    uint32_t emcy_code = 0, emcy_reg = 0, emcy_info = 0;
 
-    /* the boot-up and the emergency come in either order */
-    for (int i = 0; i < 6 && !(got_boot && got_emcy); i++) {
+    *got_boot = *got_emcy = false;
+    *emcy_code = *emcy_reg = *emcy_info = 0;
+    for (int i = 0; i < 6 && !(*got_boot && *got_emcy); i++) {
         if (!st_next_frame(3000, &f)) {
             break;
         }
         if (f.id == 0x700 + st_node_id() && f.dlc >= 1 && f.data[0] == 0) {
-            got_boot = true;
+            *got_boot = true;
         } else if (f.id == 0x80 + st_node_id() && f.dlc == 8) {
-            got_emcy = true;
-            emcy_code = f.data[0] | (f.data[1] << 8);
-            emcy_reg = f.data[2];
-            emcy_info = f.data[4] | (f.data[5] << 8) | ((uint32_t)f.data[6] << 16) | ((uint32_t)f.data[7] << 24);
+            *got_emcy = true;
+            *emcy_code = f.data[0] | (f.data[1] << 8);
+            *emcy_reg = f.data[2];
+            *emcy_info = f.data[4] | (f.data[5] << 8) | ((uint32_t)f.data[6] << 16) | ((uint32_t)f.data[7] << 24);
         }
     }
+}
+
+/* 42 (stage 16): the FW was not confirmed, the IDF bootloader marked it aborted and started the BL */
+static void step_rollback(void)
+{
+    bool got_boot, got_emcy;
+    uint32_t emcy_code, emcy_reg, emcy_info, running = 0, st = 99;
+
+    wait_bootup_and_emcy(&got_boot, &got_emcy, &emcy_code, &emcy_reg, &emcy_info);
+    bool rolled_back = fwstate_fw_rolled_back();
+    bool ok = got_boot && got_emcy && emcy_code == 0x6200 && (emcy_reg & 0x80) && emcy_info == 2 && rolled_back
+              && fwstate_running_is_bl();
+    ok = ok && st_sdo_read_u32(0x2000, 4, &running) == 0 && running == 2 && st_sdo_read_u32(0x1F57, 1, &st) == 0
+         && st == 0x02;
+    bool state_invalid = persist_get_fw_state() == FW_STATE_INVALID;
+    bool start_refused = st_sdo_write_u8(0x1F51, 1, 1) == 0x08000022;
+    st_report(42, "rollback to bl", ok && state_invalid && start_refused,
+              "boot=%d emcy=%d code=0x%04lx reg=0x%02lx info=%lu running=%lu aborted=%d 0x1F57=0x%02lx fw_state=%u "
+              "start_refused=%d",
+              got_boot, got_emcy, (unsigned long)emcy_code, (unsigned long)emcy_reg, (unsigned long)emcy_info,
+              (unsigned long)running, rolled_back, (unsigned long)st, persist_get_fw_state(), start_refused);
+}
+
+/* 23 / 24 (stage 9): rejected FW after the fallback of the IDF bootloader, then clear */
+static void step_rejected_and_clear(void)
+{
+    bool got_boot, got_emcy;
+    uint32_t emcy_code, emcy_reg, emcy_info;
+
+    wait_bootup_and_emcy(&got_boot, &got_emcy, &emcy_code, &emcy_reg, &emcy_info);
     uint32_t st = 99;
     bool bl = fwstate_running_is_bl();
     bool selected = fwstate_fw_selected();
@@ -344,6 +375,19 @@ void selftest_app_run(uint32_t stage)
 
     case 8:
         step_bl_after_stop();
+        st_set_stage(15);
+        if (st_sdo_write_u8(0x1F51, 1, 1) != 0) {
+            st_report(25, "start fw", false, "0x1F51 = 1 refused");
+            st_finish();
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(3000));
+        st_report(25, "start fw", false, "no restart");
+        st_finish();
+        break;
+
+    case 16:
+        step_rollback();
         step_corrupt();
         st_goto_stage(9);
         break;

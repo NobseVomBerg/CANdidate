@@ -56,11 +56,11 @@ milestone files; the log ends with `SELFTEST PASS` or `SELFTEST FAIL`.
 
 ```
 python tools/flash_all.py --port <p> --selftest --erase
-python tools/serial_log.py <p> 230
+python tools/serial_log.py <p> 265
 python tools/flash_all.py --port <p>      # afterwards: back to the normal builds
 ```
 
-The run covers both apps and four image transfers (40 steps, about 3.5
+The run covers both apps and four image transfers (42 steps, about 4
 minutes). `--selftest` also writes a copy of the FW image to 0x2A0000 as the
 source of the download test. At the end the board runs the FW it downloaded
 to itself.

@@ -35,5 +35,9 @@ def test_version_parse(tmp_path):
     ]
     build = subprocess.run(cmd, capture_output=True, text=True)
     assert build.returncode == 0, build.stdout + build.stderr
-    run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
+    try:
+        run = subprocess.run([str(exe)], capture_output=True, text=True, timeout=30)
+    except OSError as e:
+        # in the ESP-IDF environment "clang" / "gcc" can be a cross compiler: its output does not run here
+        pytest.skip(f"{cc} does not build for this machine ({e})")
     assert run.returncode == 0, run.stdout + run.stderr

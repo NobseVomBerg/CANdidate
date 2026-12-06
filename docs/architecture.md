@@ -37,8 +37,15 @@ stays in the BL.
   selects `ota_0`, and reports the result in 0x1F57.
 - Rejected alternative: BL app runs on every start and chain-loads the FW. It
   needs custom code in the IDF bootloader and a second reset.
-- Optional later (M6): app rollback, so that a FW that boots but never becomes
-  operational is replaced by the BL. **Verify** that it works with one OTA slot.
+- App rollback (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`): a FW that the BL
+  started is "pending" until it confirms itself, which it does when its
+  CANopen stack runs. A pending FW that resets, or is still unconfirmed 10 s
+  after its start and therefore restarts, is marked "aborted". The IDF
+  bootloader then has no valid selection and starts the BL, which treats the
+  FW like a rejected image. It works with one OTA slot (self test steps 41
+  and 42). A power cycle before the confirmation of a first start also rolls
+  back. An image selected by `flash_all.py` has no state and is never rolled
+  back.
 
 Measured (M3, d1mini32, normal builds): `co_app: running` after 410 ms in the
 BL and 312 ms in the FW (device log time, plus about 60 ms ROM time).
@@ -63,67 +70,19 @@ One `partitions.csv` in the repo root, used by both apps.
   `tools/flash_all.py` with explicit offsets.
 - The build's size check compares every app with the smallest app partition
   (`factory`, 512 kB), also the FW that lives in the 2 MB slot.
-- The IDF bootloader with the recovery option is 0x6b10 of 0x7000 bytes (4 %
-  free). If an IDF update makes it grow, lower `CONFIG_BOOTLOADER_LOG_LEVEL`.
+- The IDF bootloader with the recovery and rollback options is 0x6b60 of
+  0x7000 bytes (4 % free). If an IDF update makes it grow, lower `CONFIG_BOOTLOADER_LOG_LEVEL`.
 
 ## 4. Persistent data
 
 NVS, accessed only through `components/candidate_common` (same code and schema
-in BL and FW).
-
-| Partition / namespace | Key | Type | Default | Written by |
-|---|---|---|---|---|
-| `fctry` / `fct` | `hw_variant` | u16 | board profile | production flash |
-| `fctry` / `fct` | `serial` | u32 | low 32 bits of base MAC | production flash |
-| `nvs` / `cfg` | `schema` | u8 | 1 | first start |
-| `nvs` / `cfg` | `node_id` | u8 | 0x10 | LSS store |
-| `nvs` / `cfg` | `bitrate` | u16 (kbit/s) | 500 | LSS store |
-| `nvs` / `cfg` | `led_state` | u8 | 0 | FW, on change |
-| `nvs` / `cfg` | `od_fw`, `od_bl` | blob | none | 0x1010 "save" of that app |
-| `nvs` / `upd` | `fw_crc` | u32 | 0 | BL, after download |
-| `nvs` / `upd` | `fw_state` | u8 | 0 = none | BL (1 = valid, 2 = invalid) |
-
-- A missing `fctry` partition or key is not an error: the default applies.
-  `tools/make_fctry.py` builds the image, `flash_all.py --fctry` writes it.
-- `od_fw` / `od_bl`: the `OD_PERSIST_COMM` structure of the app behind a
-  header (layout number, length). The layout number is a CRC-32 of the
-  structure definition, written by `tools/od_export.py`; a block with another
-  layout or length is ignored. It is loaded before anything else writes OD
-  values.
-- 0x1011 "load" erases the whole namespace `cfg`, not `upd` and not `fctry`.
-- BL and FW version are not stored. They are read from the image headers
-  (`esp_app_desc_t`) of `factory` and `ota_0`.
-- `led_state` is written at most once per 2 s after the last change (flash
-  wear). The FW restores it at start.
-- A schema change increments `schema` and adds a migration step.
+in BL and FW). Keys, defaults and rules: [persistence.md](persistence.md).
 
 ## 5. CAN port (`components/co_port_esp32`)
 
-- One driver file implements CANopenNode's `CO_driver` interface on `esp_twai`.
-- RX: the driver callback only copies the frame into a queue; a task
-  dispatches to CANopenNode. Reason: `CONFIG_TWAI_ISR_CACHE_SAFE` keeps
-  reception alive during flash writes, and then callback code and data must be
-  in internal RAM.
-- Driver calls (checked against the v6.1.1 headers): `twai_new_node_onchip`,
-  `twai_node_register_event_callbacks` (`on_rx_done`, `on_state_change`,
-  `on_error`, `on_tx_done`), `twai_node_receive_from_isr` (only inside
-  `on_rx_done`), `twai_node_transmit`, `twai_node_recover`,
-  `twai_node_reconfig_timing`.
-- `twai_node_transmit` queues the frame by pointer: frame and data must stay
-  valid until `on_tx_done`, which is also called for a failed frame.
-- Measured in M1: no frame is lost while NVS is written (200 of 200).
-- Tasks: mainline (`CO_process`, 1 ms tick source), realtime 1 ms
-  (SYNC/RPDO/TPDO), RX dispatch.
-- Bus-off: the driver starts the recovery at once. The stack is told about
-  the bus-off only when the node is active again, because no frame can leave
-  before: EMCY 0x8140, then EMCY 0x0000. The communication error switches the
-  node to pre-operational; the master starts it again. Verified in the self
-  test with a provoked bus-off (0x2100:04), not yet on a real bus.
-- TX overflow is cleared as in the fork's fix (not only when an error counter
-  changes).
-- Pins, bitrate and node-ID never come from constants in code: pins from the
-  board profile ([hardware.md](hardware.md)), bitrate and node-ID from
-  persistence.
+One driver file implements CANopenNode's `CO_driver` interface on `esp_twai`;
+reception goes through a queue and a dispatch task. Driver calls, tasks,
+bus-off and TX overflow: [can-port.md](can-port.md).
 
 ## 6. Update flow (CiA 302-3)
 

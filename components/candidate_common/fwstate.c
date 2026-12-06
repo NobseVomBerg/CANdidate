@@ -92,3 +92,37 @@ uint32_t fwstate_bl_version(void)
 {
     return header_version(bl_partition());
 }
+
+static bool fw_has_state(esp_ota_img_states_t want)
+{
+    esp_ota_img_states_t state;
+    const esp_partition_t *fw = fw_partition();
+
+    return fw != NULL && esp_ota_get_state_partition(fw, &state) == ESP_OK && state == want;
+}
+
+bool fwstate_fw_rolled_back(void)
+{
+    return fw_has_state(ESP_OTA_IMG_ABORTED);
+}
+
+bool fwstate_fw_pending(void)
+{
+    return fw_has_state(ESP_OTA_IMG_PENDING_VERIFY);
+}
+
+esp_err_t fwstate_confirm_fw(void)
+{
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    esp_ota_img_states_t state;
+
+    if (running == NULL || esp_ota_get_state_partition(running, &state) != ESP_OK ||
+        state != ESP_OTA_IMG_PENDING_VERIFY) {
+        return ESP_OK;
+    }
+    esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "image confirmed (was pending verify)");
+    }
+    return err;
+}
