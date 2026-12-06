@@ -1,0 +1,21 @@
+id: "9145"
+name: "Recovery pin"
+desc: "Holding GPIO27 to GND at reset keeps the node in the bootloader even though a valid FW is installed. Needs an operator."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - manual: "Hold GPIO27 to GND, press the reset button, keep GPIO27 on GND for 5 s, then release it. Confirm when done."
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440002"}
+  - sdo_read: {index: "0x1F57", sub: "0x01", expect: 0}
+  - sdo_read: {index: "0x2000", sub: "0x03", into: R2}
+  - jump_eq: {a: R2, b: 0, to: no_fw}
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 1, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
+  - end:
+  - label: no_fw
+  - fail: "no valid FW after the recovery pin"
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 1, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}

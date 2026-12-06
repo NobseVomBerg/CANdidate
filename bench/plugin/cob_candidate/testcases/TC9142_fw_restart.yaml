@@ -1,0 +1,10 @@
+id: "9142"
+name: "FW restart by program control"
+desc: "Program control 2 restarts the running FW, which comes back as the FW."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 2, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}

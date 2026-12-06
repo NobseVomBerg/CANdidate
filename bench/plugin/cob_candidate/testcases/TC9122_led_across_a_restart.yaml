@@ -1,0 +1,17 @@
+id: "9122"
+name: "LED across a restart"
+desc: "The LED state is stored 2 s after the last change and is restored after an NMT reset. Real bus only."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - sdo_write: {index: "0x6200", sub: "0x01", value: 1, size: 1}
+  - wait: {s: 3, note: "the value is stored 2 s after the last change"}
+  - nmt: reset
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - sdo_read: {index: "0x6200", sub: "0x01", expect: 1}
+  - sdo_write: {index: "0x6200", sub: "0x01", value: 0, size: 1}
+  - wait: {s: 3, note: "the value is stored 2 s after the last change"}
+  - nmt: reset
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - sdo_read: {index: "0x6200", sub: "0x01", expect: 0}

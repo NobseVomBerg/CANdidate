@@ -1,0 +1,19 @@
+id: "9131"
+name: "LSS: an unconfigured node is found by fastscan"
+desc: "A node with node-ID 0xFF stays silent after a reset and is found by fastscan with all four parts of its address, which gives it its node-ID back and stores it. Also the fastscan case of the catalog: the bench's fastscan step configures what it finds and waits for a boot-up, so it is run on the unconfigured node. Needs CANdidate alone on the bus: switch state global puts every LSS slave into configuration, and a second one would take the same node-ID. Real bus only."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - sdo_read: {index: "0x1018", sub: "0x03", into: R3}
+  - sdo_read: {index: "0x1018", sub: "0x04", into: R4}
+  - can_send: {cob: "0x7E5", data: ["0x04", 1, 0, 0, 0, 0, 0, 0]}
+  - can_send: {cob: "0x7E5", data: ["0x11", "0xFF", 0, 0, 0, 0, 0, 0]}
+  - wait_for: {cob: "0x7E4", data: "11 00", timeout: 1}
+  - can_send: {cob: "0x7E5", data: ["0x17", 0, 0, 0, 0, 0, 0, 0]}
+  - wait_for: {cob: "0x7E4", data: "17 00", timeout: 1}
+  - can_send: {cob: "0x7E5", data: ["0x04", 0, 0, 0, 0, 0, 0, 0]}
+  - nmt: reset
+  - expect_no_frame: {cob: R1, timeout: 3}   # no boot-up, no heartbeat
+  - lss_fastscan: {vendor: 0, product: "0x43440001", revision: R3, serial: R4, first: $node, expect: 1, bootup: 2}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}

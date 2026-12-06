@@ -1,0 +1,18 @@
+id: "9140"
+name: "FW to bootloader and back"
+desc: "Program control 0 starts the bootloader, which identifies itself, reports a valid flash and has no LED object; program control 1 starts the FW again."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 0, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440002"}
+  - sdo_read: {index: "0x1008", sub: "0x00", expect: "CANdidate BL"}
+  - sdo_read: {index: "0x2000", sub: "0x04", expect: 2}
+  - sdo_read: {index: "0x1F51", sub: "0x01", expect: 0}
+  - sdo_read: {index: "0x1F57", sub: "0x01", expect: 0}
+  - sdo_read: {index: "0x6200", sub: "0x01", expect_abort: "0x06020000"}
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 1, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}

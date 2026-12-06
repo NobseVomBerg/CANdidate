@@ -1,0 +1,13 @@
+id: "9132"
+name: "LSS: bit timing, without activating it"
+desc: "Raw frames, because the bench's LSS master has no bit-timing services. Only index 2 (500 kbit/s) is configured successfully and Activate is never sent: a pending other bitrate would take effect with the next reset of communication and take the node off the bus. Needs CANdidate alone on the bus: switch state global puts every LSS slave into configuration, and a second one would take the same node-ID. Real bus only."
+dut: selected
+steps:
+  - can_send: {cob: "0x7E5", data: ["0x04", 1, 0, 0, 0, 0, 0, 0]}
+  - can_send: {cob: "0x7E5", data: ["0x13", 0, 2, 0, 0, 0, 0, 0]}
+  - wait_for: {cob: "0x7E4", data: "13 00", timeout: 1}
+  - can_send: {cob: "0x7E5", data: ["0x13", 0, 8, 0, 0, 0, 0, 0]}
+  - wait_for: {cob: "0x7E4", data: "13 01", timeout: 1}
+  - can_send: {cob: "0x7E5", data: ["0x13", 0, 5, 0, 0, 0, 0, 0]}
+  - wait_for: {cob: "0x7E4", data: "13 01", timeout: 1}
+  - can_send: {cob: "0x7E5", data: ["0x04", 0, 0, 0, 0, 0, 0, 0]}

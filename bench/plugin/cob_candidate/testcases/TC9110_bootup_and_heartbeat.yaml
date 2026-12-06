@@ -1,0 +1,15 @@
+id: "9110"
+name: "Boot-up and heartbeat"
+desc: "After an NMT reset the node sends its boot-up, goes Operational by itself and then beats once a second. The format cannot check that the boot-up has exactly one data byte. Real bus only."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - nmt: reset
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - wait_for: {cob: R1, data: "05", timeout: 2}
+  - wait_for: {cob: R1, data: "05", timeout: 1.5}
+  - wait: 0.5
+  - wait_for: {cob: R1, data: "05", timeout: 1.0}
+  - expect_no_frame: {cob: R1, timeout: 0.8}
+  - wait_for: {cob: R1, data: "05", timeout: 0.45}

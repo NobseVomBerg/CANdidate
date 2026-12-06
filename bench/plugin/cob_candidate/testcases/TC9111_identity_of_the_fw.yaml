@@ -1,0 +1,27 @@
+id: "9111"
+name: "Identity of the FW"
+desc: "The identity and device-info objects of the running firmware have the documented values. The text in 0x100A cannot be compared to the code in this format, so it is only read."
+dut: selected
+steps:
+  - sdo_read: {index: "0x1000", sub: "0x00", expect: "0x00020191"}
+  - sdo_read: {index: "0x1018", sub: "0x01", expect: 0}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
+  - sdo_read: {index: "0x1018", sub: "0x03", into: R2}
+  - sdo_read: {index: "0x2000", sub: "0x03", into: R3}
+  - jump_ne: {a: R2, b: R3, to: rev_differs}
+  - sdo_read: {index: "0x1018", sub: "0x04", into: R4}
+  - jump_eq: {a: R4, b: 0, to: no_serial}
+  - sdo_read: {index: "0x1008", sub: "0x00", expect: "CANdidate FW"}
+  - sdo_read: {index: "0x100A", sub: "0x00"}
+  - sdo_read: {index: "0x1009", sub: "0x00", expect: "1"}
+  - sdo_read: {index: "0x2000", sub: "0x01", expect: 1}
+  - sdo_read: {index: "0x2000", sub: "0x02", into: R5}
+  - jump_eq: {a: R5, b: 0, to: no_bl_version}
+  - sdo_read: {index: "0x2000", sub: "0x04", expect: 1}
+  - end:
+  - label: rev_differs
+  - fail: "0x1018:03 differs from 0x2000:03"
+  - label: no_serial
+  - fail: "no serial number"
+  - label: no_bl_version
+  - fail: "no BL version"

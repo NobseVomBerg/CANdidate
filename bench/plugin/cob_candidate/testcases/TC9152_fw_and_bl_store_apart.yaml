@@ -1,0 +1,32 @@
+id: "9152"
+name: "FW and bootloader store apart"
+desc: "The heartbeat period saved in the bootloader is not the one of the FW, and the other way round. Runs only at node-ID 0x10 and 500 kbit/s, because its clean-up loads the factory settings. Real bus only."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - jump_ne: {a: $node, b: 16, to: not_here}   # load clears the node-ID and the bitrate
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 0, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440002"}
+  - sdo_write: {index: "0x1017", sub: "0x00", value: 2000, size: 2}
+  - sdo_write: {index: "0x1010", sub: "0x01", value: "0x65766173"}   # "save"
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 1, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
+  - sdo_read: {index: "0x1017", sub: "0x00", expect: 1000}
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 0, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440002"}
+  - sdo_read: {index: "0x1017", sub: "0x00", expect: 2000}
+  - sdo_write: {index: "0x1011", sub: "0x01", value: "0x64616F6C"}   # "load": clean-up
+  - nmt: reset
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440002"}   # the bootloader stays
+  - sdo_read: {index: "0x1017", sub: "0x00", expect: 1000}
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 1, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
+  - end:
+  - label: not_here
+  - skip: "runs only at node-ID 0x10 and 500 kbit/s: load also clears the node-ID and the bitrate"

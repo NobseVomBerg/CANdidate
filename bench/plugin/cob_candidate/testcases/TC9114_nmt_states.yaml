@@ -1,0 +1,18 @@
+id: "9114"
+name: "NMT states"
+desc: "The node follows the NMT commands stop, pre-operational, start and reset communication, and its heartbeat shows the state; a stopped node answers no SDO. Real bus only."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - nmt: stop
+  - wait_for: {cob: R1, data: "04", timeout: 2}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect_abort: "0x05040000"}
+  - nmt: preop
+  - wait_for: {cob: R1, data: "7F", timeout: 2}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
+  - nmt: start
+  - wait_for: {cob: R1, data: "05", timeout: 2}
+  - nmt: resetcomm
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - wait_for: {cob: R1, data: "05", timeout: 2}

@@ -1,0 +1,11 @@
+id: "9162"
+name: "SDO delay"
+desc: "An SDO delay above 10000 ms is refused; 200 ms is accepted and read back. The delay itself is not measured, because a step has no time of its own to compare; 200 ms stays below the bench's SDO timeout. Real bus only."
+dut: selected
+steps:
+  - sdo_write: {index: "0x2100", sub: "0x03", value: 10001, size: 2, expect_abort: "0x06090031"}
+  - sdo_write: {index: "0x2100", sub: "0x03", value: 200, size: 2}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
+  - sdo_read: {index: "0x2100", sub: "0x03", expect: 200}
+  - sdo_write: {index: "0x2100", sub: "0x03", value: 0, size: 2}
+  - sdo_read: {index: "0x2100", sub: "0x03", expect: 0}

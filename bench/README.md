@@ -26,7 +26,7 @@ boot-up, so the EDS follows the switch between FW and BL).
 | EDS files | `cob_candidate/eds/` | copies of the generated files until `od_export.py` writes there |
 | Object panels | `cob_candidate/panels/` | LED, device info, program, fault injection; BL: flash status |
 | Buttons | `cob_candidate/flows/` | to bootloader, start FW, factory settings |
-| System tests | `cob_candidate/testcases/` | TC9101–TC9106, see below |
+| System tests | `cob_candidate/testcases/` | TC9101–TC9164, see below |
 | Firmware list | `describe_firmware` | claims `candidate_fw` images up to 2 MB; BL images are not claimed |
 | Download | `swdl.py` | the sequence of `download.py` through the bench's bus |
 | Test step | `steps.py` | `candidate.download`: change the image, stop halfway, expect an abort |
@@ -47,6 +47,8 @@ M5. Stop on the SWDL page ends the transfer; the node waits in its bootloader wi
 
 ## System tests
 
+The download cases:
+
 | Id | Test | Needs |
 |---|---|---|
 | 9101 | update from the FW | |
@@ -56,7 +58,9 @@ M5. Stop on the SWDL page ends the transfer; the node waits in its bootloader wi
 | 9105 | download stopped halfway: 0x1F57 = 0x02, then a good update | a real bus (ERROR on the demo bus) |
 | 9106 | update started in the bootloader | |
 
-All of them leave the node in its FW with a valid program.
+All of them leave the node in its FW with a valid program. The cases for the other functions,
+TC9110 to TC9164, and where each one runs (demo bus, real bus, with an operator) are listed in
+[docs/testing.md](../docs/testing.md).
 
 ## Demo mode
 

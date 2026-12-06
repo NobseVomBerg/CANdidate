@@ -99,7 +99,9 @@ def test_the_test_cases_panels_and_flows_load(bench):
     if not loaded:
         bench._load_testcases(log=False)
         loaded = {tid: tc for tid, tc in bench.testcases.items() if tid.startswith("91")}
-    assert sorted(loaded) == ["9101", "9102", "9103", "9104", "9105", "9106"]
+    shipped = sorted(f.name.split("_")[0][2:] for f in
+                     (CandidatePlugin().testcase_dirs()[0]).glob("TC*.yaml"))
+    assert sorted(loaded) == shipped and len(shipped) == 33
     assert all(tc.error is None for tc in loaded.values()), {t: c.error for t, c in loaded.items()}
     panels = load_panels(CandidatePlugin().object_panels())
     assert sorted(p.name for p in panels) == ["CANdidate BL", "CANdidate FW"]
@@ -193,6 +195,11 @@ def test_the_system_tests_pass_on_the_demo_bus_except_the_one_that_needs_pieces(
         d["sel"] = d["node"] == 3
     bench._load_testcases(log=False)
     verdicts = {tid: asyncio.run(bench._exec_case(tid))[0]
-                for tid in ("9101", "9102", "9103", "9104", "9105", "9106")}
+                for tid in ("9101", "9102", "9103", "9104", "9105", "9106",
+                            "9111", "9112", "9120", "9140", "9142", "9143", "9144")}
+    # 9105 needs a transfer in pieces; 9112 sends 4 bytes to a 16-bit object, and the demo
+    # bus does not check sizes. Everything else the demo simulates.
     assert verdicts == {"9101": "PASS", "9102": "PASS", "9103": "PASS", "9104": "PASS",
-                        "9105": "ERROR", "9106": "PASS"}
+                        "9105": "ERROR", "9106": "PASS", "9111": "PASS", "9112": "FAIL",
+                        "9120": "PASS", "9140": "PASS", "9142": "PASS", "9143": "PASS",
+                        "9144": "PASS"}

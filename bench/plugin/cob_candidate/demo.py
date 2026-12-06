@@ -109,6 +109,10 @@ class CandidateDemo(DemoHook):
             (0x1018, 2): f"0x{PRODUCT_FW if fw else PRODUCT_BL:08X}",
             (0x1018, 3): f"0x{version_code(version):08X}",
             (0x1008, 0): "CANdidate FW" if fw else "CANdidate BL",
+            # a board without factory data: hardware variant 1, set at run time
+            # (the EDS defaults say 0 and an empty string)
+            (0x1009, 0): "1",
+            (0x2000, 1): "0x0001",
             (0x100A, 0): version,
             (0x1F51, 1): "0x01" if fw else "0x00",
             (0x1F56, 1): f"0x{n.fw_crc:08X}",

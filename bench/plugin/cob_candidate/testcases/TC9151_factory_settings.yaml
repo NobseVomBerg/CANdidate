@@ -1,0 +1,22 @@
+id: "9151"
+name: "Factory settings"
+desc: "'load' (0x1011) erases the stored settings: after a reset the heartbeat period and the LED are back at their defaults. Runs only at node-ID 0x10 and 500 kbit/s, because load also clears the node-ID and the bitrate. Real bus only."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - jump_ne: {a: $node, b: 16, to: not_here}
+  - sdo_write: {index: "0x6200", sub: "0x01", value: 1, size: 1}
+  - wait: {s: 3, note: "stored 2 s after the last change"}
+  - sdo_write: {index: "0x1017", sub: "0x00", value: 2000, size: 2}
+  - sdo_write: {index: "0x1010", sub: "0x01", value: "0x65766173"}   # "save"
+  - sdo_write: {index: "0x1011", sub: "0x01", value: "0x64616F6C"}   # "load"
+  - sdo_read: {index: "0x1017", sub: "0x00", expect: 2000}   # everything holds until the reset
+  - nmt: reset
+  - mov: {to: R1, value: "0x710"}   # the default node-ID
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - sdo_read: {index: "0x1017", sub: "0x00", expect: 1000}
+  - sdo_read: {index: "0x6200", sub: "0x01", expect: 0}
+  - end:
+  - label: not_here
+  - skip: "runs only at node-ID 0x10: load also clears the node-ID and the bitrate"

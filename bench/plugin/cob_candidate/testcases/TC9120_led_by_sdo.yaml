@@ -1,0 +1,9 @@
+id: "9120"
+name: "LED by SDO"
+desc: "The LED object 0x6200:01 is written and read back, on and off."
+dut: selected
+steps:
+  - sdo_write: {index: "0x6200", sub: "0x01", value: 1, size: 1}
+  - sdo_read: {index: "0x6200", sub: "0x01", expect: 1}
+  - sdo_write: {index: "0x6200", sub: "0x01", value: 0, size: 1}
+  - sdo_read: {index: "0x6200", sub: "0x01", expect: 0}

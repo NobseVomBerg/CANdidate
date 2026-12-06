@@ -20,14 +20,26 @@
 - Negative tests belong to each function (wrong image, aborted transfer,
   invalid node-ID, write to a read-only object).
 
-| Function | Case group (planned) | Milestone |
-|---|---|---|
-| Boot-up, heartbeat, identity | `01_basic` | M2 |
-| LED by SDO and RPDO, persistence over power cycle | `02_led` | M2 |
-| LSS: node-ID and bitrate, store, fastscan | `03_lss` | M2 |
-| FW ↔ BL switch, recovery | `04_bootloader` | M3 |
-| Program download, good and bad images, abort | `05_swdl` | M5 |
-| Store / restore, fault injection | `06_template` | M6 |
+| Function | Cases | Milestone | Where they run |
+|---|---|---|---|
+| Boot-up, heartbeat, identity, SDO aborts, NMT states | TC9110–9114 | M2 | 9111 and 9112 (in part) also in demo mode |
+| LED by SDO and RPDO, across a restart, by eye | TC9120–9123 | M2 | 9120 also in demo mode; 9123 needs an operator |
+| LSS: node-ID with store, unconfigured node and fastscan, bit timing | TC9130–9132 | M2 | bus, CANdidate alone on it |
+| FW ↔ BL, program control, clear, recovery pin, BL LED | TC9140–9146 | M3 | 9140, 9142–9144 also in demo mode; 9145, 9146 need an operator |
+| Program download: good and bad images, stop | TC9101–9106 | M4, M5 | demo mode except 9105 |
+| Store / restore | TC9150–9152 | M6 | bus, only at node-ID 0x10 and 500 kbit/s |
+| Fault injection | TC9160–9164 | M6 | bus |
+
+The cases are files in `bench/plugin/cob_candidate/testcases/`. Each starts
+and ends with the FW running at node-ID 0x10, LED off, heartbeat 1000 ms,
+nothing stored. None has run on a real bus yet.
+
+A Bench test case cannot check: the data length of a frame (a boot-up has
+exactly one byte), times below about 1 s (heartbeat periods are tested at
+2000 ms), how long an SDO answer takes, the text of 0x100A against the code
+in 0x1018:03, and the bitrate as a precondition. The demo bus does not
+simulate heartbeat times, a stopped node, RPDO, LSS, store / restore, fault
+injection or the boot-up after an NMT reset.
 
 ## Host tests
 

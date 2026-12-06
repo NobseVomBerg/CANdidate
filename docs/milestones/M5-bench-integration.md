@@ -52,8 +52,10 @@ plugin, python-canopen for `tools/update.py`.
 
 ## System test cases
 
-Good update from the FW and from the BL state, same version again, wrong
-project, truncated file, abort in the middle followed by a good update.
+Download: TC9101 to TC9106 (good update from the FW and from the BL, same
+version again, wrong project, cut image, stop in the middle followed by a
+good update). The cases for the other functions, TC9110 to TC9164, are
+listed in [testing.md](../testing.md).
 
 ## Acceptance
 
@@ -64,11 +66,11 @@ project, truncated file, abort in the middle followed by a good update.
 
 ## As built (so far)
 
-- Plugin `cob-candidate` 0.1.0, needs `canopen-bench>=1.0.196` (identity read
+- Plugin `cob-candidate` 0.2.0, needs `canopen-bench>=1.0.196` (identity read
   again after a boot-up, demo hooks know their devices, the node's own abort
   is reported). Modules: `image`, `download` (shared with `tools/update.py`),
   `swdl`, `steps` (`candidate.download` for the negative cases), `demo`,
-  `plugin`; two panels, three flow buttons, test cases TC9101 to TC9106.
+  `plugin`; two panels, three flow buttons, test cases TC9101 to TC9164.
 - Demo mode of the Bench: TC9101 to TC9104 and TC9106 pass; TC9105 (stop at
   50 %) needs a bus that transfers in pieces. Against the simulated node on
   the virtual bus: update from FW and BL, slow image check, wrong CRC,

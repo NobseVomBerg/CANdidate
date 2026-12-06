@@ -1,0 +1,20 @@
+id: "9161"
+name: "Heartbeat pause"
+desc: "The node stops its heartbeat for 2.5 s on request and then resumes with its normal period. Real bus only."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - sdo_write: {index: "0x2100", sub: "0x02", value: 2500, size: 2}
+  - sdo_read: {index: "0x2100", sub: "0x02", into: R2}
+  - jump_eq: {a: R2, b: 0, to: no_remaining}
+  - expect_no_frame: {cob: R1, timeout: 2.0}
+  - wait_for: {cob: R1, data: "05", timeout: 1.0}   # right after the pause
+  - wait_for: {cob: R1, data: "05", timeout: 1.5}
+  - wait: 0.5
+  - wait_for: {cob: R1, data: "05", timeout: 1.0}
+  - expect_no_frame: {cob: R1, timeout: 0.8}
+  - wait_for: {cob: R1, data: "05", timeout: 0.45}
+  - end:
+  - label: no_remaining
+  - fail: "no remaining time during the pause"

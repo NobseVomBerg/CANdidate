@@ -1,0 +1,26 @@
+id: "9150"
+name: "Store parameters"
+desc: "A wrong signature is refused; a changed heartbeat period saved with 'save' survives a reset. 2000 ms rather than a shorter period: shorter ones are not measurable with wait_for's 400 ms look-back. Runs only at node-ID 0x10 and 500 kbit/s, because its clean-up loads the factory settings. Real bus only."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - jump_ne: {a: $node, b: 16, to: not_here}   # load clears the node-ID and the bitrate
+  - sdo_write: {index: "0x1010", sub: "0x01", value: "0x12345678", expect_abort: "0x08000020"}
+  - sdo_write: {index: "0x1017", sub: "0x00", value: 2000, size: 2}
+  - sdo_write: {index: "0x1010", sub: "0x01", value: "0x65766173"}   # "save"
+  - nmt: reset
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - sdo_read: {index: "0x1017", sub: "0x00", expect: 2000}
+  - wait_for: {cob: R1, data: "05", timeout: 2.5}
+  - wait: 0.5
+  - wait_for: {cob: R1, data: "05", timeout: 2.0}
+  - expect_no_frame: {cob: R1, timeout: 1.6}
+  - wait_for: {cob: R1, data: "05", timeout: 0.85}
+  - sdo_write: {index: "0x1011", sub: "0x01", value: "0x64616F6C"}   # "load": clean-up
+  - nmt: reset
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - sdo_read: {index: "0x1017", sub: "0x00", expect: 1000}
+  - end:
+  - label: not_here
+  - skip: "runs only at node-ID 0x10 and 500 kbit/s: load also clears the node-ID and the bitrate"

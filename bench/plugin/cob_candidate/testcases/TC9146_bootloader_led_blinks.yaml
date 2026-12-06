@@ -1,0 +1,14 @@
+id: "9146"
+name: "The bootloader blinks its LED"
+desc: "The operator confirms that the bootloader blinks the LED at about 2 Hz. Needs an operator."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 0, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440002"}
+  - ask: "Does the LED blink at about 2 Hz?"
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 1, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}

@@ -1,0 +1,26 @@
+id: "9130"
+name: "LSS: node-ID with store"
+desc: "The node-ID is changed to 0x11 by LSS and stored, the node answers under it after a reset of communication, then 0x10 is configured again. Assumes the device under test is node 0x10 (the clean-up configures 0x10 again). Needs CANdidate alone on the bus: switch state global puts every LSS slave into configuration, and a second one would take the same node-ID. Real bus only."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - can_send: {cob: "0x7E5", data: ["0x04", 1, 0, 0, 0, 0, 0, 0]}
+  - can_send: {cob: "0x7E5", data: ["0x11", "0x11", 0, 0, 0, 0, 0, 0]}
+  - wait_for: {cob: "0x7E4", data: "11 00", timeout: 1}
+  - can_send: {cob: "0x7E5", data: ["0x17", 0, 0, 0, 0, 0, 0, 0]}
+  - wait_for: {cob: "0x7E4", data: "17 00", timeout: 1}
+  - can_send: {cob: "0x7E5", data: ["0x04", 0, 0, 0, 0, 0, 0, 0]}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}   # still answers under 0x10 until a reset of communication
+  - nmt: {cmd: resetcomm, node: $node}
+  - wait_for: {cob: "0x711", data: "00", timeout: 2}
+  - sdo_read: {index: "0x1018", sub: "0x02", node: "0x11", expect: "0x43440001"}
+  - can_send: {cob: "0x7E5", data: ["0x04", 1, 0, 0, 0, 0, 0, 0]}
+  - can_send: {cob: "0x7E5", data: ["0x11", "0x10", 0, 0, 0, 0, 0, 0]}
+  - wait_for: {cob: "0x7E4", data: "11 00", timeout: 1}
+  - can_send: {cob: "0x7E5", data: ["0x17", 0, 0, 0, 0, 0, 0, 0]}
+  - wait_for: {cob: "0x7E4", data: "17 00", timeout: 1}
+  - can_send: {cob: "0x7E5", data: ["0x04", 0, 0, 0, 0, 0, 0, 0]}
+  - nmt: {cmd: resetcomm, node: "0x11"}
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}

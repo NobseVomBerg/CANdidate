@@ -1,0 +1,21 @@
+id: "9113"
+name: "Heartbeat time"
+desc: "The heartbeat producer time written to 0x1017 is taken over and the node beats at that period; 2000 ms rather than a shorter period, because the 400 ms look-back of wait_for makes periods under about 1 s unmeasurable. Real bus only."
+dut: selected
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - sdo_write: {index: "0x1017", sub: "0x00", value: 2000, size: 2}
+  - sdo_read: {index: "0x1017", sub: "0x00", expect: 2000}
+  - wait_for: {cob: R1, data: "05", timeout: 2.5}
+  - wait: 0.5
+  - wait_for: {cob: R1, data: "05", timeout: 2.0}
+  - expect_no_frame: {cob: R1, timeout: 1.6}
+  - wait_for: {cob: R1, data: "05", timeout: 0.85}
+  - sdo_write: {index: "0x1017", sub: "0x00", value: 1000, size: 2}
+  - sdo_read: {index: "0x1017", sub: "0x00", expect: 1000}
+  - wait_for: {cob: R1, data: "05", timeout: 1.5}
+  - wait: 0.5
+  - wait_for: {cob: R1, data: "05", timeout: 1.0}
+  - expect_no_frame: {cob: R1, timeout: 0.8}
+  - wait_for: {cob: R1, data: "05", timeout: 0.45}
