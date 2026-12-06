@@ -45,7 +45,9 @@ stays in the BL.
   FW like a rejected image. It works with one OTA slot (self test steps 41
   and 42). A power cycle before the confirmation of a first start also rolls
   back. An image selected by `flash_all.py` has no state and is never rolled
-  back.
+  back. A FW older than 0.5.0 never confirms itself: started by BL 0.4.0 or
+  later, it is rolled back at its next reset (from the IDF code; verify in
+  M5). Confirming pulls in the image check of IDF: the FW image grew by 30 kB.
 
 Measured (M3, d1mini32, normal builds): `co_app: running` after 410 ms in the
 BL and 312 ms in the FW (device log time, plus about 60 ms ROM time).

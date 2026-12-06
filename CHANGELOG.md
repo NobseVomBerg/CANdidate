@@ -4,6 +4,29 @@ One section per project version (git tag). Each names the bootloader (BL) and
 firmware (FW) version it contains. The rules are in
 [docs/versioning.md](docs/versioning.md).
 
+## 0.6.0 — 2026-12-06
+
+BL 0.4.0, FW 0.5.0. Milestone M6, block D.
+
+Tested with the on-board self test (42 steps, `SELFTEST PASS`) and the host
+tests (33 tests). Not tested on a real bus yet.
+
+- App rollback: a firmware started by the bootloader app stays pending until
+  its CANopen stack runs. One that is still unconfirmed 10 s after its start
+  restarts, and the IDF bootloader returns to the bootloader app, which
+  reports it like a rejected image (EMCY 0x6200, 0x1F57 = 0x02)
+- Rollback needs the IDF bootloader and the bootloader app of this release;
+  only `tools/flash_all.py` writes them. The program download over CAN
+  replaces only the firmware
+- A firmware older than 0.5.0 does not confirm itself: started by this
+  bootloader app, it is rolled back at its next reset (from the ESP-IDF code,
+  not tried)
+- The firmware image is 30 kB larger: confirming pulls in the image check of
+  ESP-IDF
+- Fixed: the SDO delay of the fault injection could end one tick early
+- Docs: persistence and CAN port in files of their own
+- Host tests: the C test skips itself where only a cross compiler is found
+
 ## 0.5.0 — 2026-12-05
 
 BL 0.3.0, FW 0.4.0. Milestone M6, blocks A, B, C and E.
