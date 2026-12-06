@@ -44,8 +44,10 @@ injection or the boot-up after an NMT reset.
 ## Host tests
 
 `python -m pytest tests bench/plugin/tests` with a plain Python (`pip install
--r tests/requirements.txt`); no ESP-IDF needed. CI: `.github/workflows/tests.yml`,
-which also builds the plugin wheel (artifact `cob-candidate-wheel`).
+-r tests/requirements.txt`, and `pip install -e bench/plugin` for the plugin's
+Bench tests: it brings `canopen-bench` from PyPI); no ESP-IDF needed. CI:
+`.github/workflows/tests.yml` installs both and also builds the plugin wheel
+(artifact `cob-candidate-wheel`).
 
 | File | Covers |
 |---|---|

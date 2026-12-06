@@ -23,7 +23,7 @@ boot-up, so the EDS follows the switch between FW and BL).
 | Part | Where | What |
 |---|---|---|
 | EDS rows | `plugin.py` `seed_eds` | FW and BL, one identity each, no `when` |
-| EDS files | `cob_candidate/eds/` | copies of the generated files until `od_export.py` writes there |
+| EDS files | `cob_candidate/eds/` | generated from the `.xdd` files by `tools/od_export.py`; not edited by hand |
 | Object panels | `cob_candidate/panels/` | LED, device info, program, fault injection; BL: flash status |
 | Buttons | `cob_candidate/flows/` | to bootloader, start FW, factory settings |
 | System tests | `cob_candidate/testcases/` | TC9101–TC9164, see below |
@@ -75,4 +75,5 @@ simulated: timing, stopping a transfer halfway, the rollback of an unconfirmed F
 `python -m pytest bench/plugin/tests` runs the unit tests of `image.py` and `download.py` with
 plain Python. The bench tests run where `canopen_bench` can be imported: on the demo bus, and
 on a real `CanopenBus` against `tests/fake_node.py` on python-can's virtual bus — the bench's
-segmented download against the simulated bootloader, frame by frame.
+segmented download against the simulated bootloader, frame by frame. `pip install -e
+bench/plugin` brings the bench they need from PyPI.

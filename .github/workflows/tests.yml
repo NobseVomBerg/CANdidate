@@ -21,6 +21,11 @@ jobs:
       - name: Install test requirements
         run: python -m pip install -r tests/requirements.txt
 
+      # The plugin, editable, with the canopen-bench its pyproject asks for (from PyPI).
+      # Without a Bench the plugin's Bench tests (demo bus, virtual bus) skip.
+      - name: Install the plugin and its Bench
+        run: python -m pip install -e bench/plugin
+
       - name: Run host tests
         run: python -m pytest tests bench/plugin/tests -v -rs
 
