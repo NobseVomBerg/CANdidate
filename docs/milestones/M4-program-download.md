@@ -73,6 +73,8 @@ BL's own image in `factory`.
 4. Block download of the FW copy → 0x1F57 = 0, 0x1F56 = CRC-32 computed by the
    test, `fw_state` valid, 0x2000:03 = FW version. Largest heartbeat gap and
    transfer time are logged.
+   Step 43 repeats it with a segmented transfer, the way CANopen Bench sends a
+   download; for both the time to the answer of the last request is logged.
 5. 0x1F51 = 2 → BL again, FW still valid. 0x1F51 = 1 → FW runs, its 0x1F56
    equals the CRC. `SELFTEST PASS` in the FW; the board keeps a working FW.
 
@@ -98,7 +100,7 @@ demands a clear before the download; this BL accepts both.
 
 ## As built
 
-- Self-test steps 26 to 33 pass. Block download of the 258528-byte FW image in
+- Self-test steps 26 to 33 and 43 pass. Block download of the 258528-byte FW image in
   loopback at 500 kbit/s: 12.0 s, 21 kB/s, largest heartbeat gap 1007 ms at a
   1000 ms period.
 - Abort detection: the SDO server gives no notification. `bl_download_poll`
@@ -107,8 +109,12 @@ demands a clear before the download; this BL accepts both.
   new first chunk at offset 0 also drops an open stream. Stream and poll
   share a mutex; the poll only tries the lock and never waits for a flash
   write.
-- The last chunk is recognised by the transfer size the client announced.
-  A download without announced size was not tested.
+- The SDO server hands the transfer size to the BL with the last chunk, for
+  block and segmented transfer, so the BL needs no announced size (a download
+  without one was not tested).
+- Segmented download of the 270224-byte self-test image (step 43): 41.1 s,
+  6.6 kB/s in loopback. The answer to the last segment, like the answer to
+  the end of a block transfer, comes after the image check: 112 ms here.
 - The header is judged when the first chunk (up to 900 bytes, the SDO buffer)
   is complete. A refused header leaves an installed FW untouched and startable;
   0x1F57 then shows the format error until the next restart.

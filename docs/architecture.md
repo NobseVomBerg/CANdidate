@@ -101,7 +101,9 @@ bus-off and TX overflow: [can-port.md](can-port.md).
 - An aborted transfer leaves `otadata` erased, so the node stays in the BL.
 - Measured in the loopback self test (500 kbit/s, 258528-byte image, block
   transfer): 12.0 s, 21 kB/s; the heartbeat stays regular (largest gap
-  1007 ms at a 1000 ms period).
+  1007 ms at a 1000 ms period). Segmented, as CANopen Bench sends it: 270224
+  bytes in 41.1 s, 6.6 kB/s. The BL answers the last request after the image
+  check, 112 ms for that image.
 - A download starts with or without a preceding clear (0x1F51 = 3).
 - Image pipeline in the BL: header check → transform → flash write. The
   transform stage is empty. It is the place for decryption in proprietary

@@ -94,6 +94,7 @@ typedef struct {
     int64_t duration_us;
     int max_heartbeat_gap_ms; /* largest gap between two heartbeats during the transfer, and the end of it */
     uint32_t heartbeats;
+    int end_ms;               /* from the last request (last segment, block end) to its answer; -1 if not reached */
 } st_download_result_t;
 
 /* The length of the app image at address (checked as the IDF bootloader does), at most max_size bytes behind it */

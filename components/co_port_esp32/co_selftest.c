@@ -499,10 +499,15 @@ static uint32_t download_segmented(uint16_t index, uint8_t sub, const st_downloa
         uint8_t seg[8] = {(uint8_t)((toggle << 4) | ((7 - n) << 1) | (last ? 1 : 0))};
         memcpy(&seg[1], data, n);
         res->crc32 = esp_rom_crc32_le(res->crc32, seg + 1, n);
+        int64_t t_send = esp_timer_get_time();
         if (!send_request(seg)) {
             return 1;
         }
-        if ((code = sdo_answer(&f, last ? end_timeout(dl) : SEGMENT_TIMEOUT_MS)) != 0) {
+        code = sdo_answer(&f, last ? end_timeout(dl) : SEGMENT_TIMEOUT_MS);
+        if (last && code != 1) {
+            res->end_ms = (int)((f.t_us - t_send) / 1000);
+        }
+        if (code != 0) {
             return code;
         }
         if (f.data[0] != (0x20 | (toggle << 4))) {
@@ -576,10 +581,15 @@ static uint32_t download_block(uint16_t index, uint8_t sub, const st_download_t 
     uint32_t unused = (7 - dl->src.size % 7) % 7;
     uint8_t end[8] = {(uint8_t)(0xC1 | (unused << 2)), crc_on ? (crc16 & 0xFF) : 0, crc_on ? (crc16 >> 8) : 0};
 
+    int64_t t_send = esp_timer_get_time();
     if (!send_request(end)) {
         return 1;
     }
-    if ((code = sdo_answer(&f, end_timeout(dl))) != 0) {
+    code = sdo_answer(&f, end_timeout(dl));
+    if (code != 1) {
+        res->end_ms = (int)((f.t_us - t_send) / 1000); /* the server writes the last chunk and checks the image here */
+    }
+    if (code != 0) {
         return code;
     }
     return f.data[0] == 0xA1 ? 0 : 1;
@@ -588,6 +598,7 @@ static uint32_t download_block(uint16_t index, uint8_t sub, const st_download_t 
 void st_sdo_download(uint16_t index, uint8_t sub, const st_download_t *dl, st_download_result_t *res)
 {
     memset(res, 0, sizeof(*res));
+    res->end_ms = -1;
     s_win_len = 0;
     xQueueReset(s_queue);
     s_hb_max_gap_us = 0;

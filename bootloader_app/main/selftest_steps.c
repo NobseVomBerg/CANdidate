@@ -274,10 +274,11 @@ static void step_dl_flipped(void)
               persist_get_fw_state(), start_refused);
 }
 
-/* 30 (stage 10): block download of the FW copy; the image is stored and checked; transfer time and heartbeat gap */
-static void step_dl_good(void)
+/* 30 and 43 (stage 10): download of the FW copy; the image is stored and checked; transfer time, time to the answer of
+ * the last request (the BL checks the image before it answers) and heartbeat gap */
+static void dl_good(int n, const char *name, bool block)
 {
-    st_download_t dl = {.block = true};
+    st_download_t dl = {.block = block};
     st_download_result_t res = {0};
     uint32_t status = 99, crc = 0, fwv = 0, hb = 0;
     bool source = st_source_from_flash(ST_SOURCE_FW_COPY, ST_SOURCE_AREA, &dl.src);
@@ -293,12 +294,23 @@ static void step_dl_good(void)
                   && fwstate_verify_fw() == ESP_OK && !fwstate_fw_selected();
     bool gap_ok = hb > 0 && (uint32_t)res.max_heartbeat_gap_ms <= 2 * hb;
     unsigned long ms = (unsigned long)(res.duration_us / 1000);
-    st_report(30, "download good image", done && stored && gap_ok,
-              "%lu bytes in %lu ms = %lu kB/s, max heartbeat gap %d ms (period %lu ms, %lu seen), crc 0x%08lx, fw 0x%08lx, "
-              "abort=0x%lx 0x1F57=0x%02lx",
-              (unsigned long)res.sent, ms, ms ? (unsigned long)res.sent / ms : 0, res.max_heartbeat_gap_ms,
+    st_report(n, name, done && stored && gap_ok,
+              "%lu bytes in %lu ms = %lu kB/s, answer to the last request after %d ms, max heartbeat gap %d ms (period "
+              "%lu ms, %lu seen), crc 0x%08lx, fw 0x%08lx, abort=0x%lx 0x1F57=0x%02lx",
+              (unsigned long)res.sent, ms, ms ? (unsigned long)res.sent / ms : 0, res.end_ms, res.max_heartbeat_gap_ms,
               (unsigned long)hb, (unsigned long)res.heartbeats, (unsigned long)res.crc32, (unsigned long)fwv,
               (unsigned long)res.abort_code, (unsigned long)status);
+}
+
+static void step_dl_good(void)
+{
+    dl_good(30, "download good image", true);
+}
+
+/* 43: the same image again, segmented with announced size, as CANopen Bench sends a download */
+static void step_dl_good_segmented(void)
+{
+    dl_good(43, "download good image segmented", false);
 }
 
 /* 31 (stage 10): 0x1F51 = 2 restarts the BL, the FW stays valid (checked in stage 11) */
@@ -403,6 +415,7 @@ void selftest_app_run(uint32_t stage)
         step_dl_restart_without_fw();
         step_dl_flipped();
         step_dl_good();
+        step_dl_good_segmented();
         step_reset();
         break;
 

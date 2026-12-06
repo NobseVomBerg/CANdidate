@@ -13,21 +13,21 @@
 - The node is tested as a black box through a locally running CANopen Bench
   and a CAN interface. The Bench delivers a bus trace and, for test runs, an
   HTML report.
-- Test cases live in `bench/tests/`, EDS files in `bench/eds/`, the SWDL
-  plugin in `bench/plugin/`.
+- From M5 the plugin package under `bench/plugin/` holds the test cases, the
+  EDS files and the panels (until then the EDS files are in `bench/eds/`).
 - Every function gets system tests, not only the update. A milestone is done
   when its tests are in `bench/tests/` and the report is green.
 - Negative tests belong to each function (wrong image, aborted transfer,
   invalid node-ID, write to a read-only object).
 
-| Function | Test file (planned) | Milestone |
+| Function | Case group (planned) | Milestone |
 |---|---|---|
-| Boot-up, heartbeat, identity | `01_basic.yaml` | M2 |
-| LED by SDO and RPDO, persistence over power cycle | `02_led.yaml` | M2 |
-| LSS: node-ID and bitrate, store, fastscan | `03_lss.yaml` | M2 |
-| FW ↔ BL switch, recovery | `04_bootloader.yaml` | M3 |
-| Program download, good and bad images, abort | `05_swdl.yaml` | M5 |
-| Store / restore, fault injection | `06_template.yaml` | M6 |
+| Boot-up, heartbeat, identity | `01_basic` | M2 |
+| LED by SDO and RPDO, persistence over power cycle | `02_led` | M2 |
+| LSS: node-ID and bitrate, store, fastscan | `03_lss` | M2 |
+| FW ↔ BL switch, recovery | `04_bootloader` | M3 |
+| Program download, good and bad images, abort | `05_swdl` | M5 |
+| Store / restore, fault injection | `06_template` | M6 |
 
 ## Host tests
 
@@ -56,11 +56,11 @@ milestone files; the log ends with `SELFTEST PASS` or `SELFTEST FAIL`.
 
 ```
 python tools/flash_all.py --port <p> --selftest --erase
-python tools/serial_log.py <p> 265
+python tools/serial_log.py <p> 330
 python tools/flash_all.py --port <p>      # afterwards: back to the normal builds
 ```
 
-The run covers both apps and four image transfers (42 steps, about 4
+The run covers both apps and four image transfers (43 steps, about 5
 minutes). `--selftest` also writes a copy of the FW image to 0x2A0000 as the
 source of the download test. At the end the board runs the FW it downloaded
 to itself.
@@ -75,13 +75,15 @@ before building on it.
   `nmt`, `sdo_read`, `sdo_write`, `wait`, `wait_for`, `expect_emcy`,
   `expect_no_emcy`, `can_send`, `lss_assign`, `lss_fastscan`, `scan`, `swdl`,
   `manual`; plugin steps are `<plugin>.<key>`. Small example:
-  `examples/testcases/TC0003_nmt_transitions.yaml`.
+  `examples/testcases/TC0003_nmt_transitions.yaml`. One case per file
+  `TC<id>_<name>.yaml`; a plugin ships its cases through `testcase_dirs()`.
 - **Running tests:** no stand-alone CLI. The Bench must run and be connected;
   tests start through `POST /api/action` (`run_start` with test ids) or the
   MCP tool `tests_run`. HTML reports are written to `<workspace>\results\`.
 - **EDS assignment:** `[DeviceInfo]` VendorNumber / ProductNumber of the EDS
   against 0x1018:01 / :02 of the node. Revision and serial do not count. EDS
-  files live in `<workspace>\eds\`.
+  files live in `<workspace>\eds\`. After a boot-up the Bench reads the
+  identity again and reassigns the EDS (Bench change of 2026-12-06).
 - **Plugins:** delivered as a wheel with the entry-point group
   `canopen_bench.plugins`. A vendor wheel bundles what belongs to the
   vendor's devices and is usually not public: EDS files, object panels,
@@ -91,7 +93,13 @@ before building on it.
   come from the plugin, not from the workspace.
 - **Download protocol:** a `SwdlStrategy` returned by the plugin
   (`canopen_bench/plugin.py`, `docs/extending.md`). Firmware files are read
-  from `<workspace>\firmware`.
+  from `<workspace>\firmware`. The Bench downloads segmented with announced
+  size, never by block transfer (`bench.bus.sdo_download`).
+- **Known Bench issue (2026-12-06):** after an abort, python-canopen's
+  `close()` sends more frames. The reported abort code can be the wrong one,
+  and a download the Bench cancels reaches the node as a short transfer
+  (CANdidate: abort 0x06070013, then 0x1F57 = 0x02). The Bench session
+  proposes a fix.
 - **LSS master:** switch state global, configure node-ID, store, fastscan
   (`canopen_bench/lss.py`). No bit-timing services.
 - **Adapters:** IXXAT, PCAN, Vector, SocketCAN, demo mode.

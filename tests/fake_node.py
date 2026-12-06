@@ -26,10 +26,18 @@ ABORT_GENERAL = 0x08000020
 ABORT_CRC = 0x05040004
 ABORT_BAD_VALUE = 0x06090030
 ABORT_COMMAND = 0x05040001
+ABORT_TOGGLE = 0x05030000
+ABORT_TIMEOUT = 0x05040000
+ABORT_TOO_LONG = 0x06070012
+ABORT_TOO_SHORT = 0x06070013
+
+JUDGE_BYTES = 896  # the real node judges the image header when its 900-byte buffer is first handed over
+SEGMENT_TIMEOUT_S = 1.0
 
 
 class FakeNode:
-    def __init__(self, channel, state="fw", node_id=NODE_ID, refuse_image=False, wrong_crc=False, no_bootup=False):
+    def __init__(self, channel, state="fw", node_id=NODE_ID, refuse_image=False, wrong_crc=False, no_bootup=False,
+                 end_delay_s=0):
         assert state in ("fw", "bl")
         self.channel = channel
         self.state = state
@@ -37,6 +45,7 @@ class FakeNode:
         self.refuse_image = refuse_image
         self.wrong_crc = wrong_crc
         self.no_bootup = no_bootup
+        self.end_delay_s = end_delay_s  # segmented download: pause before the answer to the last segment
         # recorded for the tests
         self.received = b""  # bytes of the last good block download
         self.writes_1f51 = []  # every value written to 0x1F51:01
@@ -52,6 +61,9 @@ class FakeNode:
         self._stop = threading.Event()
         self._switch = None  # (time, new state, send boot-up)
         self._block = None  # running block download
+        self._seg = None  # running segmented download
+        self._finish = None  # last handover accepted, waiting for end_delay_s: {at, data, reply}
+        self._started = False  # the BL has accepted the header: the old FW is discarded, 0x1F57 was set to busy
 
     # --- lifecycle -------------------------------------------------------------------------------------------------
     def start(self):
@@ -124,6 +136,7 @@ class FakeNode:
                     _, new_state, bootup = self._switch
                     self._switch = None
                     self._set_state(new_state, bootup)
+                self._tick()
                 msg = self._bus.recv(timeout=0.01)
                 if msg is None or msg.is_remote_frame:
                     continue
@@ -133,21 +146,29 @@ class FakeNode:
             self.error = e
 
     def _on_sdo(self, d):
+        cmd = d[0] >> 5
+        if self._finish is not None and cmd == 0:
+            return  # the last handover is being checked; segments are not looked at
         if self._block is not None and self._block["phase"] == "data":
             self._on_block_segment(d)
             return
-        cmd = d[0] >> 5
+        if cmd == 0 and self._seg is not None:
+            self._on_seg_segment(d)
+            return
+        if cmd == 4:
+            self._end_stream()  # client abort
         if self._block is not None and self._block["phase"] == "end":
             if d[0] & 0xC3 == 0xC1:
                 self._on_block_end(d)
                 return
-            self._block = None
+            self._end_stream()
         if cmd == 1:  # initiate download (expedited only is used here)
             self._on_download_initiate(d)
         elif cmd == 6:  # block download initiate
             if d[0] & 0x01:
                 self._abort(0, 0, ABORT_COMMAND)
             else:
+                self._end_stream()
                 self._on_block_initiate(d)
         elif cmd == 2:  # initiate upload
             index, sub = struct.unpack_from("<HB", d, 1)
@@ -156,7 +177,6 @@ class FakeNode:
             self._on_upload_segment(d)
         elif cmd == 4:  # client abort
             self._upload = None
-            self._block = None
         else:
             self._abort(0, 0, ABORT_COMMAND)
 
@@ -191,8 +211,9 @@ class FakeNode:
     def _on_download_initiate(self, d):
         index, sub = struct.unpack_from("<HB", d, 1)
         if not (d[0] & 0x02):
-            self._abort(index, sub, ABORT_COMMAND)  # only expedited is needed
+            self._on_seg_initiate(d)
             return
+        self._end_stream()  # a new request drops an open stream
         n = (4 - ((d[0] >> 2) & 3)) if d[0] & 0x01 else 4
         value = d[4 : 4 + n]
         if (index, sub) != (0x1F51, 1):
@@ -218,16 +239,111 @@ class FakeNode:
             else:
                 self._abort(index, sub, ABORT_BAD_VALUE)
 
+    # --- flash status and stream handling, shared by the segmented and the block server -----------------------------
+    # Follows bootloader_app/main/bl_download.c: the BL touches nothing before it has accepted the image header; then
+    # the old FW is discarded (valid = False, crc = 0) and 0x1F57 = 0x01 (busy). The SDO server checks the announced
+    # size and the block CRC before the last chunk is handed to the BL (validateAndWriteToOD in CO_SDOserver.c).
+    def _end_stream(self):
+        """The stream ends without the BL seeing its last chunk (abort, timeout, error, new initiate)."""
+        self._seg = None
+        self._block = None
+        self._finish = None
+        if self._started:
+            self._started = False
+            self.flash_status = 0x02
+
+    def _judge(self, index, sub):
+        """The first handover to the BL. False: the header is refused (abort sent, the installed FW is untouched)."""
+        if self.refuse_image:
+            self.flash_status = 0x06
+            self._abort(index, sub, ABORT_GENERAL)
+            self._seg = None
+            self._block = None
+            return False
+        self.valid = False
+        self.crc = 0
+        self.flash_status = 0x01
+        self._started = True
+        return True
+
+    def _size_error(self, got, size):
+        if size is not None and got != size:
+            return ABORT_TOO_LONG if got > size else ABORT_TOO_SHORT
+        return None
+
+    def _complete(self, data, reply):
+        """Last handover with an accepted header: wait end_delay_s, store, then answer."""
+        self._seg = None
+        self._block = None
+        self._finish = {"at": time.monotonic() + self.end_delay_s, "data": data, "reply": reply}
+        self._tick()
+
+    def _store(self, data):
+        self.received = data
+        self.valid = True
+        self.crc = zlib.crc32(data) & 0xFFFFFFFF
+        self.flash_status = 0x00
+        self._started = False
+
+    def _tick(self):
+        now = time.monotonic()
+        s = self._seg
+        if s is not None and now - s["last_rx"] > SEGMENT_TIMEOUT_S:
+            self._abort(s["index"], s["sub"], ABORT_TIMEOUT)
+            self._end_stream()
+        f = self._finish
+        if f is not None and now >= f["at"]:
+            self._finish = None
+            self._store(f["data"])
+            self._tx(f["reply"])
+
+    # --- segmented download ----------------------------------------------------------------------------------------
+    def _on_seg_initiate(self, d):
+        index, sub = struct.unpack_from("<HB", d, 1)
+        self._end_stream()  # a new initiate drops any open stream; the node itself is not changed
+        if (index, sub) != (0x1F50, 1) or self.state != "bl":
+            self._abort(index, sub, ABORT_NO_OBJECT)
+            return
+        size = struct.unpack_from("<I", d, 4)[0] if d[0] & 0x01 else None
+        self._seg = {"data": bytearray(), "index": index, "sub": sub, "size": size, "toggle": 0, "judged": False,
+                     "last_rx": time.monotonic()}
+        self._tx(b"\x60" + struct.pack("<HB", index, sub))
+
+    def _on_seg_segment(self, d):
+        s = self._seg
+        s["last_rx"] = time.monotonic()
+        if ((d[0] >> 4) & 1) != s["toggle"]:
+            self._abort(s["index"], s["sub"], ABORT_TOGGLE)
+            self._end_stream()
+            return
+        last = bool(d[0] & 1)
+        s["data"] += d[1 : 8 - ((d[0] >> 1) & 7)]
+        reply = bytes([0x20 | (s["toggle"] << 4)])
+        if last:
+            err = self._size_error(len(s["data"]), s["size"])
+            if err is not None:
+                self._abort(s["index"], s["sub"], err)
+                self._end_stream()
+                return
+        # first handover to the BL: when the 900-byte buffer is full (896 bytes), or at the last segment
+        if not s["judged"] and (len(s["data"]) >= JUDGE_BYTES or last):
+            s["judged"] = True
+            if not self._judge(s["index"], s["sub"]):
+                return
+        if last:
+            self._complete(bytes(s["data"]), reply)
+            return
+        self._tx(reply)
+        s["toggle"] ^= 1
+
     # --- block download (CiA 301) ----------------------------------------------------------------------------------
     def _on_block_initiate(self, d):
         index, sub = struct.unpack_from("<HB", d, 1)
+        self._end_stream()  # a new initiate drops any open stream; the node itself is not changed
         if (index, sub) != (0x1F50, 1) or self.state != "bl":
             self._abort(index, sub, ABORT_NO_OBJECT)
             return
         size = struct.unpack_from("<I", d, 4)[0] if d[0] & 0x02 else None
-        self.valid = False
-        self.crc = 0
-        self.flash_status = 0x02
         self._block = {
             "phase": "data",
             "data": bytearray(),
@@ -238,6 +354,7 @@ class FakeNode:
             "expect": 1,
             "ackseq": 0,
             "subblocks": 0,
+            "judged": False,
         }
         self._tx(bytes([0xA4]) + struct.pack("<HBB", index, sub, BLKSIZE))
 
@@ -252,11 +369,11 @@ class FakeNode:
             b["last_ok"] = last
         # out of sequence: dropped, the acknowledge reports the last good sequence number
         if last or seq == BLKSIZE:
-            if self.refuse_image:
-                self.flash_status = 0x06
-                self._abort(b["index"], b["sub"], ABORT_GENERAL)
-                self._block = None
-                return
+            # the buffer is handed to the BL between sub-blocks; the last sub-block is handled at the block end
+            if not b.get("last_ok") and not b["judged"] and b["ackseq"] == BLKSIZE:
+                b["judged"] = True
+                if not self._judge(b["index"], b["sub"]):
+                    return
             b["subblocks"] += 1
             self._tx(bytes([0xA2, b["ackseq"], BLKSIZE]))
             b["expect"] = 1
@@ -266,20 +383,16 @@ class FakeNode:
 
     def _on_block_end(self, d):
         b = self._block
-        self._block = None
         unused = (d[0] >> 2) & 7
         crc16 = struct.unpack_from("<H", d, 1)[0]
         data = bytes(b["data"][: len(b["data"]) - unused])
-        if b["size"] is not None and b["size"] != len(data):
-            self._abort(b["index"], b["sub"], ABORT_GENERAL)
-            self.flash_status = 0x06
+        err = self._size_error(len(data), b["size"])
+        if err is None and b["crc_supported"] and binascii.crc_hqx(data, 0) != crc16:
+            err = ABORT_CRC
+        if err is not None:
+            self._abort(b["index"], b["sub"], err)
+            self._end_stream()
             return
-        if b["crc_supported"] and binascii.crc_hqx(data, 0) != crc16:
-            self._abort(b["index"], b["sub"], ABORT_CRC)
-            self.flash_status = 0x06
+        if not b["judged"] and not self._judge(b["index"], b["sub"]):
             return
-        self.received = data
-        self.valid = True
-        self.crc = zlib.crc32(data) & 0xFFFFFFFF
-        self.flash_status = 0x00
-        self._tx(b"\xA1" + b"\0" * 7)
+        self._complete(data, b"\xA1" + b"\0" * 7)
