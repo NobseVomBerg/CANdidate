@@ -5,7 +5,7 @@
 | Level | What | How | From |
 |---|---|---|---|
 | Build check | both apps compile for every board profile | `idf.py -D BOARD=<name> build` in `bootloader_app/` and `firmware/` | M1 |
-| Host tests | the tools and facts that live in more than one file; no board, no bus | `python -m pytest tests`, also in CI | M6 |
+| Host tests | the tools, the plugin and the facts that live in more than one file; no board, no bus | `python -m pytest tests bench/plugin/tests`, also in CI | M6 |
 | System tests | behaviour of the real node on the bus | CANopen Bench, YAML test cases, trace + HTML report | M2 |
 
 ## System tests with CANopen Bench
