@@ -66,7 +66,7 @@ listed in [testing.md](../testing.md).
 
 ## As built (so far)
 
-- Plugin `cob-candidate` 0.2.0, needs `canopen-bench>=1.0.196` (identity read
+- Plugin `cob-candidate` 0.2.1, needs `canopen-bench>=1.0.196` (identity read
   again after a boot-up, demo hooks know their devices, the node's own abort
   is reported). Modules: `image`, `download` (shared with `tools/update.py`),
   `swdl`, `steps` (`candidate.download` for the negative cases), `demo`,

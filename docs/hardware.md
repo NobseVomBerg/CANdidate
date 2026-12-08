@@ -18,9 +18,13 @@ the Kconfig symbols below through `components/candidate_common/board.h`.
 - A board profile is a file `boards/<name>.defaults` with these symbols plus
   the bootloader options that repeat a pin
   (`CONFIG_BOOTLOADER_NUM_PIN_FACTORY_RESET`) and the flash size.
-- Both apps build with `idf.py -D BOARD=<name> build`; the project
-  `CMakeLists.txt` appends the board file to `SDKCONFIG_DEFAULTS`. Default
-  board: `d1mini32`.
+- Both apps build with `idf.py -D BOARD=<name> build`; the shared
+  `cmake/candidate.cmake` appends the board file to `SDKCONFIG_DEFAULTS`.
+  Default board: `d1mini32`.
+- `sdkconfig` in each app folder is generated (not in git) and keeps the
+  values it already has: a changed board file or another `BOARD` does not
+  reach it. After such a change delete `bootloader_app/sdkconfig` and
+  `firmware/sdkconfig` (self test: `build_selftest/sdkconfig`) before building.
 - A module that needs pins (see [modules/](modules/)) adds its own symbols the
   same way and lists them in its module file.
 
@@ -47,8 +51,19 @@ v3.1, 40 MHz crystal, 4 MB flash, USB bridge CH9102.
 | CAN TX | 17 | IO17 (D3) | always usable on this board |
 | CAN RX | 16 | IO16 (D4) | always usable on this board |
 | LED | 2 | IO2 (LED0) | on-board, polarity: verify in M1 (needs a look at the board) |
-| Recovery | 27 | IO27 | jumper to GND, internal pull-up; hold 5 s at reset → BL (not yet tried on the board) |
+| Recovery | 26 | IO26 (D0) | jumper to GND, internal pull-up; hold 5 s at reset → BL (not yet tried on the board) |
 
+- Every pin of this profile that needs a wire is on the inner pin rows, the
+  D1-mini rows (white outline on the board); the LED (GPIO2, outer row) is on
+  the board, and the outer rows carry no supply pin. Until 2026-12-08 the
+  recovery pin was GPIO27 on the outer row.
+- On a breadboard only one row per side can go down, and the board covers the
+  holes beside one of them. Keep the side with TX, RX, GND and 5 V free; 3V3
+  for the transceiver's VIO comes out on a wire laid under the board before
+  it goes in. The recovery pin needs no wire while USB is connected.
+- The recovery pin lives in the IDF bootloader: a board keeps the pin it was
+  flashed with until `flash_all.py` writes a new one. A CAN update does not
+  change it.
 - GPIO16/17 are taken by PSRAM on WROVER modules: such a board needs other
   CAN pins in its profile.
 - Board pictures (source: diymore) are in
