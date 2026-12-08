@@ -55,12 +55,11 @@ v3.1, 40 MHz crystal, 4 MB flash, USB bridge CH9102.
 
 - Every pin of this profile that needs a wire is on the inner pin rows, the
   D1-mini rows (white outline on the board); the LED (GPIO2, outer row) is on
-  the board, and the outer rows carry no supply pin. Until 2026-12-08 the
-  recovery pin was GPIO27 on the outer row.
-- On a breadboard only one row per side can go down, and the board covers the
-  holes beside one of them. Keep the side with TX, RX, GND and 5 V free; 3V3
-  for the transceiver's VIO comes out on a wire laid under the board before
-  it goes in. The recovery pin needs no wire while USB is connected.
+  the board, and the outer rows carry no supply pin.
+- On a breadboard only one pin row per side can go down. On a standard
+  breadboard the board covers the holes beside one of its rows; placed across
+  the power-rail strip of a larger breadboard, both rows stay reachable (photo
+  below). The recovery pin needs no wire while USB is connected.
 - The recovery pin lives in the IDF bootloader: a board keeps the pin it was
   flashed with until `flash_all.py` writes a new one. A CAN update does not
   change it.
@@ -76,16 +75,30 @@ v3.1, 40 MHz crystal, 4 MB flash, USB bridge CH9102.
 
 ## Transceiver: TJA1051T/3
 
-| TJA1051T/3 pin | Connect to |
-|---|---|
-| 1 TXD | `CANDIDATE_PIN_CAN_TX` |
-| 2 GND | GND |
-| 3 VCC | 5 V |
-| 4 RXD | `CANDIDATE_PIN_CAN_RX` |
-| 5 VIO | 3V3 |
-| 6 CANL | bus |
-| 7 CANH | bus |
-| 8 S | GND (normal mode) |
+Termination: 120 Ω only at the two bus ends.
 
-- Decoupling: 100 nF at VCC and at VIO.
-- Termination: 120 Ω only at the two bus ends.
+### On the Adafruit CAN Pal (tested setup)
+
+The module adds a 5 V charge pump. Its Vcc is also the logic level of TX and
+RX, so it runs from 3V3; the charge pump makes the 5 V for the bus side.
+
+| CAN Pal | Connect to |
+|---|---|
+| Vcc | 3V3 |
+| GND | GND |
+| TX | `CANDIDATE_PIN_CAN_TX` (d1mini32: IO17) |
+| RX | `CANDIDATE_PIN_CAN_RX` (d1mini32: IO16) |
+| SLNT | open (normal mode) |
+| Terminal H, GND, L | bus CAN_H, CAN_GND, CAN_L (D-Sub 9: pins 7, 3, 2) |
+
+- TX to TX and RX to RX: the names are the transceiver's view.
+- Termination switch ON when the node is a bus end.
+- [Photo of the setup on a breadboard](../data/20261015%20ESP32%20MiniBoards%20diymore/ESP32%20Mini%20and%20Adafruit%20CAN%20Tranceiver%20TJA1051_3.png)
+
+![Wiring of the d1mini32 with the Adafruit CAN Pal, top view](../data/20261015%20ESP32%20MiniBoards%20diymore/Wiring%20ESP32%20Mini%20and%20Adafruit%20CAN%20Pal.svg)
+
+### Bare chip
+
+VCC (pin 3) at 5 V and VIO (pin 5) at 3V3, each with 100 nF; TXD (1) to
+`CANDIDATE_PIN_CAN_TX`, RXD (4) to `CANDIDATE_PIN_CAN_RX`, GND (2), S (8) to
+GND for normal mode, CANH (7) and CANL (6) to the bus.

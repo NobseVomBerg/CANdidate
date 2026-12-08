@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="770" viewBox="0 0 1000 770" font-family="Helvetica, Arial, sans-serif">
+<title>Wiring, top view: ESP32 mini board (d1mini32) with the Adafruit CAN Pal (TJA1051T/3)</title>
+<rect width="1000" height="770" fill="#ffffff"/>
+<text x="500.0" y="34" text-anchor="middle" font-size="20" font-weight="bold" fill="#222">Wiring, top view: d1mini32 + Adafruit CAN Pal (TJA1051T/3)</text>
+<rect x="110.0" y="240.0" width="313.0" height="403.0" rx="14" fill="#1c3f94" stroke="#0e245c" stroke-width="2"/>
+<rect x="176.5" y="240.0" width="180.0" height="255.0" fill="#202020"/>
+<rect x="174.5" y="316.0" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="316.0" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="328.7" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="328.7" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="341.4" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="341.4" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="354.1" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="354.1" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="366.8" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="366.8" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="379.5" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="379.5" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="392.2" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="392.2" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="404.9" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="404.9" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="417.6" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="417.6" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="430.3" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="430.3" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="443.0" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="443.0" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="455.7" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="455.7" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="468.4" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="468.4" width="6" height="5" fill="#c9a043"/>
+<rect x="174.5" y="481.1" width="6" height="5" fill="#c9a043"/>
+<rect x="352.5" y="481.1" width="6" height="5" fill="#c9a043"/>
+<polyline points="206.5,252.0 226.5,252.0 226.5,280.0 246.5,280.0 246.5,252.0 266.5,252.0 266.5,280.0 286.5,280.0 286.5,252.0 306.5,252.0 306.5,280.0 326.5,280.0" fill="none" stroke="#3a3a3a" stroke-width="3"/>
+<rect x="186.5" y="310.0" width="160.0" height="178.0" rx="3" fill="#c9cdd2" stroke="#9aa0a6" stroke-width="1.5"/>
+<text x="266.5" y="390.0" text-anchor="middle" font-size="13" fill="#5f6368">ESP32-WROOM-32</text>
+<rect x="139.2" y="305.0" width="26" height="203.8" rx="13" fill="#f2f2f2"/>
+<rect x="367.8" y="305.0" width="26" height="203.8" rx="13" fill="#f2f2f2"/>
+<circle cx="126.8" cy="318.0" r="7" fill="#d2a74a"/><circle cx="126.8" cy="318.0" r="3.8" fill="#0b1a40"/>
+<circle cx="406.2" cy="318.0" r="7" fill="#d2a74a"/><circle cx="406.2" cy="318.0" r="3.8" fill="#0b1a40"/>
+<circle cx="152.2" cy="318.0" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="149.6" y="315.4" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="380.8" cy="318.0" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="378.2" y="315.4" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="126.8" cy="343.4" r="7" fill="#d2a74a"/><circle cx="126.8" cy="343.4" r="3.8" fill="#0b1a40"/>
+<circle cx="406.2" cy="343.4" r="7" fill="#d2a74a"/><circle cx="406.2" cy="343.4" r="3.8" fill="#0b1a40"/>
+<circle cx="152.2" cy="343.4" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="149.6" y="340.8" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="380.8" cy="343.4" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="378.2" y="340.8" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="126.8" cy="368.8" r="7" fill="#d2a74a"/><circle cx="126.8" cy="368.8" r="3.8" fill="#0b1a40"/>
+<circle cx="406.2" cy="368.8" r="7" fill="#d2a74a"/><circle cx="406.2" cy="368.8" r="3.8" fill="#0b1a40"/>
+<circle cx="152.2" cy="368.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="149.6" y="366.2" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="380.8" cy="368.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="378.2" y="366.2" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="126.8" cy="394.2" r="7" fill="#d2a74a"/><circle cx="126.8" cy="394.2" r="3.8" fill="#0b1a40"/>
+<circle cx="406.2" cy="394.2" r="7" fill="#d2a74a"/><circle cx="406.2" cy="394.2" r="3.8" fill="#0b1a40"/>
+<circle cx="152.2" cy="394.2" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="149.6" y="391.6" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="380.8" cy="394.2" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="378.2" y="391.6" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="126.8" cy="419.6" r="7" fill="#d2a74a"/><circle cx="126.8" cy="419.6" r="3.8" fill="#0b1a40"/>
+<circle cx="406.2" cy="419.6" r="7" fill="#d2a74a"/><circle cx="406.2" cy="419.6" r="3.8" fill="#0b1a40"/>
+<circle cx="152.2" cy="419.6" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="149.6" y="417.0" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="380.8" cy="419.6" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="378.2" y="417.0" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="126.8" cy="445.0" r="7" fill="#d2a74a"/><circle cx="126.8" cy="445.0" r="3.8" fill="#0b1a40"/>
+<circle cx="406.2" cy="445.0" r="7" fill="#d2a74a"/><circle cx="406.2" cy="445.0" r="3.8" fill="#0b1a40"/>
+<circle cx="152.2" cy="445.0" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="149.6" y="442.4" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="380.8" cy="445.0" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="378.2" y="442.4" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="126.8" cy="470.4" r="7" fill="#d2a74a"/><circle cx="126.8" cy="470.4" r="3.8" fill="#0b1a40"/>
+<circle cx="406.2" cy="470.4" r="7" fill="#d2a74a"/><circle cx="406.2" cy="470.4" r="3.8" fill="#0b1a40"/>
+<circle cx="152.2" cy="470.4" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="149.6" y="467.8" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="380.8" cy="470.4" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="378.2" y="467.8" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="126.8" cy="495.8" r="7" fill="#d2a74a"/><circle cx="126.8" cy="495.8" r="3.8" fill="#0b1a40"/>
+<circle cx="406.2" cy="495.8" r="7" fill="#d2a74a"/><circle cx="406.2" cy="495.8" r="3.8" fill="#0b1a40"/>
+<circle cx="152.2" cy="495.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="149.6" y="493.2" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="380.8" cy="495.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="378.2" y="493.2" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="126.8" cy="521.2" r="7" fill="#d2a74a"/><circle cx="126.8" cy="521.2" r="3.8" fill="#0b1a40"/>
+<circle cx="406.2" cy="521.2" r="7" fill="#d2a74a"/><circle cx="406.2" cy="521.2" r="3.8" fill="#0b1a40"/>
+<circle cx="152.2" cy="521.2" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="149.6" y="518.6" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="380.8" cy="521.2" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="378.2" y="518.6" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="126.8" cy="546.6" r="7" fill="#d2a74a"/><circle cx="126.8" cy="546.6" r="3.8" fill="#0b1a40"/>
+<circle cx="406.2" cy="546.6" r="7" fill="#d2a74a"/><circle cx="406.2" cy="546.6" r="3.8" fill="#0b1a40"/>
+<circle cx="152.2" cy="546.6" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="149.6" y="544.0" width="5.2" height="5.2" fill="#6d737a"/>
+<circle cx="380.8" cy="546.6" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="378.2" y="544.0" width="5.2" height="5.2" fill="#6d737a"/>
+<rect x="222.0" y="564.0" width="88.0" height="84.0" rx="6" fill="#b9bdc2" stroke="#868b91" stroke-width="1.5"/>
+<rect x="236.0" y="596.0" width="60.0" height="20.0" rx="9" fill="#55595e"/>
+<rect x="179.0" y="520.0" width="34.0" height="34.0" fill="#202020"/>
+<rect x="134.0" y="580.0" width="32.0" height="44.0" rx="2" fill="#eeeeee" stroke="#9a9a9a" stroke-width="1.2"/>
+<text x="150.0" y="572.0" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff">RST</text>
+<rect x="376.0" y="576.0" width="12" height="8" fill="#f7f7f7" stroke="#bbbbbb"/>
+<text x="372.0" y="584.0" text-anchor="end" font-size="9" fill="#ffffff">IO2</text>
+<rect x="376.0" y="600.0" width="12" height="8" fill="#f7f7f7" stroke="#bbbbbb"/>
+<text x="372.0" y="608.0" text-anchor="end" font-size="9" fill="#ffffff">ON</text>
+<rect x="560.0" y="190.0" width="203.2" height="203.2" rx="12" fill="#151515" stroke="#3a3a3a" stroke-width="2"/>
+<circle cx="585.4" cy="215.4" r="12" fill="#d2a74a"/><circle cx="585.4" cy="215.4" r="6.5" fill="#ffffff"/>
+<circle cx="737.8" cy="215.4" r="12" fill="#d2a74a"/><circle cx="737.8" cy="215.4" r="6.5" fill="#ffffff"/>
+<rect x="572.0" y="252.0" width="22" height="16" fill="#b07a3a"/>
+<rect x="572.0" y="276.0" width="10" height="7" fill="#b9b9b9"/><rect x="586.0" y="276.0" width="10" height="7" fill="#b9b9b9"/>
+<rect x="572.0" y="290.0" width="10" height="7" fill="#b9b9b9"/><rect x="586.0" y="290.0" width="10" height="7" fill="#7a4a2a"/>
+<rect x="617.0" y="266.0" width="9" height="4" fill="#c8c8c8"/><rect x="660.0" y="266.0" width="9" height="4" fill="#c8c8c8"/>
+<rect x="617.0" y="277.0" width="9" height="4" fill="#c8c8c8"/><rect x="660.0" y="277.0" width="9" height="4" fill="#c8c8c8"/>
+<rect x="617.0" y="288.0" width="9" height="4" fill="#c8c8c8"/><rect x="660.0" y="288.0" width="9" height="4" fill="#c8c8c8"/>
+<rect x="617.0" y="299.0" width="9" height="4" fill="#c8c8c8"/><rect x="660.0" y="299.0" width="9" height="4" fill="#c8c8c8"/>
+<rect x="626.0" y="260.0" width="34" height="48" fill="#2e2e2e" stroke="#4a4a4a"/><circle cx="632.0" cy="266.0" r="2.2" fill="#555"/>
+<rect x="688.0" y="282.0" width="54" height="22" rx="2" fill="#d9d9d9" stroke="#9a9a9a"/>
+<rect x="691.0" y="285.0" width="22" height="16" fill="#e2b33a"/>
+<text x="702.0" y="276.0" text-anchor="middle" font-size="9" fill="#ffffff">ON</text>
+<text x="730.0" y="276.0" text-anchor="middle" font-size="9" fill="#ffffff">OFF</text>
+<text transform="translate(755.2,340.0) rotate(-90)" font-size="9.5" fill="#ffffff">Termination</text>
+<circle cx="585.4" cy="367.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="582.8" y="365.2" width="5.2" height="5.2" fill="#6d737a"/>
+<text x="585.4" y="354.8" text-anchor="middle" font-size="10" fill="#ffffff">Vcc</text>
+<circle cx="610.8" cy="367.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="608.2" y="365.2" width="5.2" height="5.2" fill="#6d737a"/>
+<text x="610.8" y="340.8" text-anchor="middle" font-size="10" fill="#ffffff">GND</text>
+<circle cx="636.2" cy="367.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="633.6" y="365.2" width="5.2" height="5.2" fill="#6d737a"/>
+<text x="636.2" y="354.8" text-anchor="middle" font-size="10" fill="#ffffff">RX</text>
+<circle cx="661.6" cy="367.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="659.0" y="365.2" width="5.2" height="5.2" fill="#6d737a"/>
+<text x="661.6" y="340.8" text-anchor="middle" font-size="10" fill="#ffffff">TX</text>
+<circle cx="687.0" cy="367.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="684.4" y="365.2" width="5.2" height="5.2" fill="#6d737a"/>
+<text x="687.0" y="354.8" text-anchor="middle" font-size="10" fill="#ffffff">SLNT</text>
+<circle cx="712.4" cy="367.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="709.8" y="365.2" width="5.2" height="5.2" fill="#6d737a"/>
+<text x="712.4" y="340.8" text-anchor="middle" font-size="10" fill="#ffffff">CANH</text>
+<circle cx="737.8" cy="367.8" r="7.5" fill="#c3c7cc" stroke="#8a9097" stroke-width="1.2"/><rect x="735.2" y="365.2" width="5.2" height="5.2" fill="#6d737a"/>
+<text x="737.8" y="354.8" text-anchor="middle" font-size="10" fill="#ffffff">CANL</text>
+<rect x="602.6" y="176.0" width="118.0" height="72" rx="3" fill="#3f9b62" stroke="#2a6e43" stroke-width="1.5"/>
+<rect x="618.6" y="176.0" width="16" height="9" fill="#1f4f31"/>
+<circle cx="626.6" cy="210.0" r="12" fill="#b9c4d0" stroke="#7a8794" stroke-width="1.5"/><line x1="618.6" y1="218.0" x2="634.6" y2="202.0" stroke="#56606b" stroke-width="2.5"/>
+<rect x="653.6" y="176.0" width="16" height="9" fill="#1f4f31"/>
+<circle cx="661.6" cy="210.0" r="12" fill="#b9c4d0" stroke="#7a8794" stroke-width="1.5"/><line x1="653.6" y1="218.0" x2="669.6" y2="202.0" stroke="#56606b" stroke-width="2.5"/>
+<rect x="688.6" y="176.0" width="16" height="9" fill="#1f4f31"/>
+<circle cx="696.6" cy="210.0" r="12" fill="#b9c4d0" stroke="#7a8794" stroke-width="1.5"/><line x1="688.6" y1="218.0" x2="704.6" y2="202.0" stroke="#56606b" stroke-width="2.5"/>
+<text x="612.6" y="266.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">L</text>
+<text x="710.6" y="266.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#ffffff">H</text>
+<rect x="845.0" y="70.0" width="135" height="100" rx="8" fill="#f3f3f3" stroke="#555" stroke-width="1.5"/>
+<text x="912.5" y="90.0" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">CAN bus</text>
+<text x="855.0" y="116.0" font-size="12" fill="#222">CAN_L (2)</text>
+<text x="855.0" y="136.0" font-size="12" fill="#222">CAN_GND (3)</text>
+<text x="855.0" y="156.0" font-size="12" fill="#222">CAN_H (7)</text>
+<text x="912.5" y="188.0" text-anchor="middle" font-size="11" fill="#666">( ) = D-Sub 9 pin</text>
+<text x="912.5" y="204.0" text-anchor="middle" font-size="11" fill="#666">120 Ω at the other end</text>
+<path d="M626.6,176.0 L626.6,126.0 Q626.6,112.0 640.6,112.0 L845.0,112.0" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M626.6,176.0 L626.6,126.0 Q626.6,112.0 640.6,112.0 L845.0,112.0" fill="none" stroke="#2e9e57" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="845.0" cy="112.0" r="4.5" fill="#2e9e57"/>
+<path d="M661.6,176.0 L661.6,146.0 Q661.6,132.0 675.6,132.0 L845.0,132.0" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M661.6,176.0 L661.6,146.0 Q661.6,132.0 675.6,132.0 L845.0,132.0" fill="none" stroke="#222222" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="845.0" cy="132.0" r="4.5" fill="#222222"/>
+<path d="M696.6,176.0 L696.6,166.0 Q696.6,152.0 710.6,152.0 L845.0,152.0" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M696.6,176.0 L696.6,166.0 Q696.6,152.0 710.6,152.0 L845.0,152.0" fill="none" stroke="#d4a20c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="845.0" cy="152.0" r="4.5" fill="#d4a20c"/>
+<path d="M380.8,419.6 L635.6,419.6 Q661.6,419.6 661.6,393.6 L661.6,367.8" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M380.8,419.6 L635.6,419.6 Q661.6,419.6 661.6,393.6 L661.6,367.8" fill="none" stroke="#f08c00" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="431.0" y="412.6" font-size="11.5" fill="#222">IO17 (D3) · CAN TX</text>
+<circle cx="380.8" cy="419.6" r="4.5" fill="#f08c00"/>
+<circle cx="661.6" cy="367.8" r="4.5" fill="#f08c00"/>
+<path d="M380.8,445.0 L610.2,445.0 Q636.2,445.0 636.2,419.0 L636.2,367.8" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M380.8,445.0 L610.2,445.0 Q636.2,445.0 636.2,419.0 L636.2,367.8" fill="none" stroke="#14967f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="431.0" y="438.0" font-size="11.5" fill="#222">IO16 (D4) · CAN RX</text>
+<circle cx="380.8" cy="445.0" r="4.5" fill="#14967f"/>
+<circle cx="636.2" cy="367.8" r="4.5" fill="#14967f"/>
+<path d="M380.8,470.4 L584.8,470.4 Q610.8,470.4 610.8,444.4 L610.8,367.8" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M380.8,470.4 L584.8,470.4 Q610.8,470.4 610.8,444.4 L610.8,367.8" fill="none" stroke="#222222" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="431.0" y="463.4" font-size="11.5" fill="#222">GND</text>
+<circle cx="380.8" cy="470.4" r="4.5" fill="#222222"/>
+<circle cx="610.8" cy="367.8" r="4.5" fill="#222222"/>
+<path d="M152.2,495.8 L71.0,495.8 Q55.0,495.8 55.0,479.8 L55.0,216.0 Q55.0,200.0 71.0,200.0 L522.0,200.0 Q538.0,200.0 538.0,216.0 L538.0,351.8 Q538.0,367.8 554.0,367.8 L585.4,367.8" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M152.2,495.8 L71.0,495.8 Q55.0,495.8 55.0,479.8 L55.0,216.0 Q55.0,200.0 71.0,200.0 L522.0,200.0 Q538.0,200.0 538.0,216.0 L538.0,351.8 Q538.0,367.8 554.0,367.8 L585.4,367.8" fill="none" stroke="#d62828" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="152.2" cy="495.8" r="4.5" fill="#d62828"/>
+<circle cx="585.4" cy="367.8" r="4.5" fill="#d62828"/>
+<text x="73.0" y="487.8" font-size="12" fill="#b71c1c" font-weight="bold">3V3</text>
+<text x="296.5" y="192.0" text-anchor="middle" font-size="12" fill="#d62828">3.3 V for Vcc (logic level)</text>
+<text x="266.5" y="671.0" text-anchor="middle" font-size="15" font-weight="bold" fill="#1c3f94">ESP32 mini (d1mini32)</text>
+<text x="266.5" y="689.0" text-anchor="middle" font-size="12" fill="#555">inner pin rows soldered, powered over USB</text>
+<text x="775.2" y="240.0" font-size="15" font-weight="bold" fill="#222">Adafruit CAN Pal</text>
+<text x="775.2" y="258.0" font-size="12" fill="#555">TJA1051T/3, 5 V charge pump</text>
+<line x1="742.0" y1="293.0" x2="773.2" y2="293.0" stroke="#888" stroke-width="1"/>
+<text x="775.2" y="290.0" font-size="12" fill="#555">Termination ON</text>
+<text x="775.2" y="306.0" font-size="12" fill="#555">at a bus end (120 Ω)</text>
+<text x="775.2" y="371.8" font-size="12" fill="#555">SLNT open: normal mode</text>
+<text x="40" y="734" font-size="13" fill="#222">Vcc of the CAN Pal is also the logic level of TX and RX: 3.3 V for the ESP32. Its charge pump makes the 5 V for the bus.</text>
+<text x="40" y="756" font-size="13" fill="#222">TX to TX, RX to RX: the names are the transceiver's view (TX is its input, RX its output).</text>
+</svg>
