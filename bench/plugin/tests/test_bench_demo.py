@@ -93,7 +93,7 @@ def test_the_firmware_folder_lists_a_candidate_fw_image_and_nothing_else(bench, 
     assert plugin.describe_firmware(firmware / "notes.txt") is None
 
 
-def test_the_test_cases_panels_and_flows_load(bench):
+def test_the_test_cases_and_panels_load(bench):
     loaded = {tid: tc for tid, tc in bench.testcases.items() if tid.startswith("91")} \
         if getattr(bench, "testcases", None) else {}
     if not loaded:
@@ -105,8 +105,22 @@ def test_the_test_cases_panels_and_flows_load(bench):
     assert all(tc.error is None for tc in loaded.values()), {t: c.error for t, c in loaded.items()}
     panels = load_panels(CandidatePlugin().object_panels())
     assert sorted(p.name for p in panels) == ["CANdidate BL", "CANdidate FW"]
-    assert {b["label"] for b in bench._flow_buttons()} >= {
-        "CANdidate: to bootloader", "CANdidate: start FW", "CANdidate: factory settings"}
+    # nothing of CANdidate's in the addressing box: its commands are values in the panels
+    assert not [b for b in bench._flow_buttons() if b["label"].startswith("CANdidate")]
+
+
+def test_the_command_objects_read_as_names(bench):
+    symbols = bench.symbols_for("candidate")
+    assert [symbols.value(n) for n in ("stop", "start", "reset", "clear")] == [0, 1, 2, 3]
+    assert symbols.value("save") == 0x65766173 and symbols.value("load") == 0x64616F6C
+    for key, table in (("0x1F51:01", "eProgramControl"), ("0x1010:01", "eStoreParameters"),
+                       ("0x1011:01", "eRestoreParameters")):
+        assert [f.table for f in bench._fields_for(key, "candidate")] == [table]
+    panels = {p.name: p for p in load_panels(CandidatePlugin().object_panels())}
+    for panel in panels.values():
+        enums = {(int(f.idx, 16), int(f.sub, 16)) for g in panel.groups for f in g.fields
+                 if f.widget == "enum" and f.rw}
+        assert {(0x1F51, 1), (0x1010, 1), (0x1011, 1)} <= enums, panel.name
 
 
 def test_an_update_from_the_fw(bench):

@@ -1,6 +1,0 @@
-id: "candidate_to_bootloader"
-name: "CANdidate: to bootloader"
-desc: "Writes 0 to the program control (0x1F51:01); the node restarts into its bootloader."
-button: "CANdidate: to bootloader"
-steps:
-  - sdo_write: {index: "0x1F51", sub: "0x01", value: 0, size: 1}

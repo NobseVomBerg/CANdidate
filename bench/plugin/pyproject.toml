@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cob-candidate"
-version = "0.2.1"
+version = "0.3.0"
 description = "CANopen Bench plugin for CANdidate, the ESP32 CANopen reference node: EDS, panels, CiA 302-3 firmware download, system tests"
 license = "MIT"
 authors = [{name = "NobseVomBerg"}]
@@ -23,4 +23,4 @@ candidate = "cob_candidate.plugin:CandidatePlugin"
 include = ["cob_candidate*"]
 
 [tool.setuptools.package-data]
-cob_candidate = ["eds/*.eds", "panels/*.panel.yaml", "flows/*.yaml", "testcases/*.yaml"]
+cob_candidate = ["eds/*.eds", "panels/*.panel.yaml", "symbols/*.h", "testcases/*.yaml"]

@@ -1,7 +1,7 @@
 # CANdidate on CANopen Bench
 
 `plugin/` is the bench plugin `cob-candidate`: an open example of a vendor plugin. It brings
-the two EDS files, object panels, button flows, the system tests and the firmware download
+the two EDS files, object panels with named command values, the system tests and the firmware download
 (CiA 302-3), plus a simulation of both apps for the bench's demo mode. It needs
 `canopen-bench` 1.0.196 or later (the bench reads a device's identity again after its
 boot-up, so the EDS follows the switch between FW and BL).
@@ -24,8 +24,8 @@ boot-up, so the EDS follows the switch between FW and BL).
 |---|---|---|
 | EDS rows | `plugin.py` `seed_eds` | FW and BL, one identity each, no `when` |
 | EDS files | `cob_candidate/eds/` | generated from the `.xdd` files by `tools/od_export.py`; not edited by hand |
-| Object panels | `cob_candidate/panels/` | LED, device info, program, fault injection; BL: flash status |
-| Buttons | `cob_candidate/flows/` | to bootloader, start FW, factory settings |
+| Object panels | `cob_candidate/panels/` | LED, device info, program, store / restore, fault injection; BL: flash status |
+| Named values | `cob_candidate/symbols/candidate.h`, `plugin.py` `object_fields` | program control stop / start / reset / clear, store "save", restore "load": the panels offer them in a dropdown. No flows: the bench lists flow buttons in its addressing box |
 | System tests | `cob_candidate/testcases/` | TC9101–TC9164, see below |
 | Firmware list | `describe_firmware` | claims `candidate_fw` images up to 2 MB; BL images are not claimed |
 | Download | `swdl.py` | the sequence of `download.py` through the bench's bus |

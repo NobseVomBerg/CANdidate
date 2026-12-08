@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from canopen_bench.plugin import BenchPlugin, DemoHook, StepType, SwdlStrategy
+from canopen_bench.values import Field
 
 from .image import FW_PROJECT, MAX_SIZE, read_image
 
@@ -29,8 +30,16 @@ class CandidatePlugin(BenchPlugin):
     def object_panels(self) -> list[Path]:
         return sorted((HERE / "panels").glob("*.panel.yaml"))
 
-    def flow_dirs(self) -> list[Path]:
-        return [HERE / "flows"]
+    def symbol_dirs(self) -> list[Path]:
+        return [HERE / "symbols"]
+
+    def object_fields(self, symbols) -> dict[str, list[Field]]:
+        # The command objects read as names (symbols/candidate.h): the panels offer "stop",
+        # "start", "save", "load" in a dropdown. No flows with buttons: those land in the
+        # bench's addressing box, and switching the app or restoring defaults is no addressing.
+        return {"0x1F51:01": [Field(table="eProgramControl")],
+                "0x1010:01": [Field(table="eStoreParameters")],
+                "0x1011:01": [Field(table="eRestoreParameters")]}
 
     def testcase_dirs(self) -> list[Path]:
         return [HERE / "testcases"]

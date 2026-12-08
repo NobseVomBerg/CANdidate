@@ -15,8 +15,13 @@ groups:
 
   - title: Program
     fields:
-      - {label: Program control, obj: "0x1F51:01", rw: true}
+      - {label: "Program control (stop: to the bootloader)", obj: "0x1F51:01", widget: enum, rw: true}
       - {label: CRC-32,          obj: "0x1F56:01", base: hex}
+
+  - title: Store / restore
+    fields:
+      - {label: Store parameters, obj: "0x1010:01", widget: enum, rw: true}
+      - {label: "Restore defaults (from the next reset)", obj: "0x1011:01", widget: enum, rw: true}
 
   - title: Fault injection
     collapsed: true

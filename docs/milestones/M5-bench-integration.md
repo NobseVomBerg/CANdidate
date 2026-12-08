@@ -29,8 +29,8 @@ CANdidate.
 | Download strategy | the sequence of `tools/update.py` through `bench.bus` (`sdo_read`, `sdo_write`, `sdo_download`); a boot-up is awaited by polling 0x1018:02 |
 | `describe_firmware` | magic 0xE9 and app descriptor; `None` for an image that is not `candidate_fw` or is larger than 0x200000 |
 | EDS | both files in the package |
-| Panels | FW: LED, device info, fault injection, store / restore. BL: program control, flash status, device info |
-| Flows | buttons only, e.g. "to the bootloader", "factory settings" |
+| Panels | FW: LED, device info, program control, store / restore, fault injection. BL: program control, flash status, store / restore, device info |
+| Commands | program control, store and restore as named values in the panels (`symbols/candidate.h`); no flow buttons, they would land in the Bench's addressing box |
 | System tests | one case per file `TC<id>_<name>.yaml` in the package (`testcase_dirs()`); negative cases with plugin steps `candidate.<key>` |
 | Demo mode | `DemoHook` for 0x1018, 0x1008, 0x100A and 0x1F50/51/56/57 per state; boot-up by `bus.queue_raw` |
 
@@ -66,11 +66,11 @@ listed in [testing.md](../testing.md).
 
 ## As built (so far)
 
-- Plugin `cob-candidate` 0.2.1, needs `canopen-bench>=1.0.196` (identity read
+- Plugin `cob-candidate` 0.3.0, needs `canopen-bench>=1.0.196` (identity read
   again after a boot-up, demo hooks know their devices, the node's own abort
   is reported). Modules: `image`, `download` (shared with `tools/update.py`),
   `swdl`, `steps` (`candidate.download` for the negative cases), `demo`,
-  `plugin`; two panels, three flow buttons, test cases TC9101 to TC9164.
+  `plugin`; two panels with named command values, test cases TC9101 to TC9164.
 - Demo mode of the Bench: TC9101 to TC9104 and TC9106 pass; TC9105 (stop at
   50 %) needs a bus that transfers in pieces. Against the simulated node on
   the virtual bus: update from FW and BL, slow image check, wrong CRC,

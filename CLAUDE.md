@@ -15,8 +15,8 @@ a task needs; `docs/architecture.md` first.
 - `partitions.csv` — shared flash layout
 - `tools/` — `flash_all.py`, `update.py`, `nanobot-skills/`
 - `tests/` — host tests (pytest), see `docs/testing.md`
-- `bench/plugin/` — CANopen Bench plugin (wheel `cob-candidate`): EDS, panels,
-  flows, system tests, the shared download sequence. Written by the Bench
+- `bench/plugin/` — CANopen Bench plugin (wheel `cob-candidate`): EDS, panels
+  with named command values, system tests, the shared download sequence. Written by the Bench
   session (M5); here only `eds/` changes, through `od_export.py`
 - `docs/` — architecture, hardware, OD, testing, `milestones/`, `modules/`
 - `data/` — board pictures (pinout, top/bottom view), one folder per board
