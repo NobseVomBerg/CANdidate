@@ -25,13 +25,15 @@ bus, including the update script `tools/update.py`. Progress per milestone is in
 
 ## Kurzbeschreibung (Deutsch)
 
-<img src="data/20261015%20ESP32%20MiniBoards%20diymore/Wiring%20ESP32%20Mini%20and%20Adafruit%20CAN%20Pal.svg" align="right" width="50%" alt="Wiring, top view: ESP32 mini board (d1mini32) with the Adafruit CAN Pal">
+<img src="data/20261015%20ESP32%20MiniBoards%20diymore/Wiring%20ESP32%20Mini%20and%20Adafruit%20CAN%20Pal.svg" align="right" width="40%" alt="Wiring, top view: ESP32 mini board (d1mini32) with the Adafruit CAN Pal">
 
 CANdidate ist ein CANopen-Referenzknoten auf ESP32-Basis. Er besteht aus einem
 CANopen-Bootloader und einer kleinen Firmware (CiA 401, eine LED). Die Firmware
 lässt sich über CAN aktualisieren (CiA 302-3) und startet nur mit gültiger
 Prüfsumme. Node-ID und Bitrate werden per LSS eingestellt. Das Projekt dient
 als Testgerät für die CANopen Bench und als Vorlage für eigene Geräte.
+
+<br clear="right">
 
 ## What it does and will do
 
