@@ -38,7 +38,7 @@ python ../tools/serial_log.py <port> 30   # reset the board, print its log (no T
 python ../tools/od_export.py firmware     # after editing firmware/od/*.xdd
 python tools/flash_all.py --port <p> [--selftest] [--boot fw|bl] [--erase] [--no-build] [--fctry <file>]   # build + flash both apps
 python tools/make_fctry.py --hw-variant <n> --serial <n>   # factory data image build/fctry.bin
-python tools/update.py --interface ixxat --channel 0 --node 0x10 <image.bin>   # needs a bus; tested only against a simulated node
+python tools/update.py --interface ixxat --channel 0 --node 0x10 <image.bin>   # needs the adapter: disconnect the Bench first
 python -m pytest tests bench/plugin/tests   # host tests: plain Python, no IDF environment, no board
 ```
 

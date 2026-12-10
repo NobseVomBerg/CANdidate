@@ -85,9 +85,11 @@ BL's own image in `factory`.
 - [x] Heartbeat gap during the download ≤ 2 periods; transfer time and rate are
       noted in architecture.md §6.
 
-Deferred until a transceiver is wired:
+On a real bus:
 
-- [ ] `update.py` updates a running FW to another version over the bus.
+- [x] `update.py` updates a running FW to another version over the bus
+      (2026-12-10: 0.5.0 to a test build 0.5.100 and back; the FW stays after
+      a reset).
 - [ ] Bus pulled in the middle of a transfer → after a power cycle the node is
       in the BL and a new update succeeds.
 
@@ -125,4 +127,5 @@ demands a clear before the download; this BL accepts both.
   download source.
 - `tools/update.py` passes the host tests against a simulated node
   (`tests/test_update.py`); they found that a missing boot-up ended in a
-  traceback instead of exit code 1. It has not run on a real bus.
+  traceback instead of exit code 1. On a real bus it runs as well; the timing
+  is in architecture.md §6.

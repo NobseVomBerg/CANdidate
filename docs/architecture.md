@@ -104,6 +104,9 @@ bus-off and TX overflow: [can-port.md](can-port.md).
   1007 ms at a 1000 ms period). Segmented, as CANopen Bench sends it: 270224
   bytes in 41.1 s, 6.6 kB/s. The BL answers the last request after the image
   check, 112 ms for that image.
+- Measured on a real bus (IXXAT USB-to-CAN V2, 500 kbit/s, 256624-byte
+  image): a whole run of `tools/update.py` takes about 16 s, the switch to the
+  BL, the block transfer, the image check and the start included.
 - A download starts with or without a preceding clear (0x1F51 = 3).
 - Image pipeline in the BL: header check → transform → flash write. The
   transform stage is empty. It is the place for decryption in proprietary

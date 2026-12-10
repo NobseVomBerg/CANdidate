@@ -2,7 +2,7 @@
 
 The sequence lives in bench/plugin/cob_candidate/download.py and is shared with the CANopen Bench plugin;
 this script only supplies the python-canopen link to the node. Tested against a simulated node
-(tests/test_update.py), but not yet on a real bus.
+(tests/test_update.py) and on a real bus (IXXAT USB-to-CAN V2, 500 kbit/s).
 
 Usage:
     python tools/update.py --interface ixxat --channel 0 --bitrate 500 --node 0x10 firmware/build/candidate_fw.bin
@@ -20,6 +20,7 @@ Needs: pip install -r tools/requirements.txt
 import argparse
 import contextlib
 import io
+import logging
 import sys
 import time
 import zlib
@@ -156,6 +157,10 @@ def main() -> int:
         return 1
     print(f"{info.project} {info.version}, {len(data)} bytes, CRC-32 0x{zlib.crc32(data):08x}")
 
+    # python-canopen logs each SDO request that gets no answer as an error. While the node
+    # restarts, the polls of 0x1018:02 get none on purpose (download.wait_for); a real failure
+    # still arrives here as an exception and is printed below.
+    logging.getLogger("canopen.sdo.client").setLevel(logging.CRITICAL)
     network = canopen.Network()
     channel = int(args.channel) if args.channel.isdigit() else args.channel
     network.connect(interface=args.interface, channel=channel, bitrate=args.bitrate * 1000)

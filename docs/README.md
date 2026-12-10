@@ -29,7 +29,7 @@ recreated from them: read only what the task needs.
 | [M1](milestones/M1-can-port.md) | CANopenNode port, board profiles, persistence | self test done; on the bus boot-up, heartbeat, SDO and LED polarity ok; bus-off by a short open |
 | [M2](milestones/M2-firmware-od.md) | FW object dictionary, LED, PDO, LSS, EDS in the Bench | done |
 | [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | self test and Bench tests on the bus done; NVS kept after the recovery pin not checked yet |
-| [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | self test done; `update.py` on a real bus open |
+| [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | self test done; `update.py` on a real bus done; bus pulled during a transfer open |
 | [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | plugin and 33 system test cases (Bench session); all pass on a real bus, the 3 operator cases in runs of their own |
 | [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, module template | store/restore, fault injection, factory data, rollback: self test done, store/restore and fault injection also on the bus; CI runs; module, README open |
 
