@@ -90,8 +90,10 @@ On a real bus:
 - [x] `update.py` updates a running FW to another version over the bus
       (2026-12-10: 0.5.0 to a test build 0.5.100 and back; the FW stays after
       a reset).
-- [ ] Bus pulled in the middle of a transfer → after a power cycle the node is
-      in the BL and a new update succeeds.
+- [x] Bus pulled in the middle of a transfer → after a power cycle the node is
+      in the BL and a new update succeeds (2026-12-10: the Bench's download cut
+      at 20 % by pulling the CAN plug; after the power cycle 0x1F57 = 0x02,
+      then `update.py` from the BL).
 
 ## Checked before coding
 

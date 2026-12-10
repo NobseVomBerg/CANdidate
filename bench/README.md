@@ -3,9 +3,10 @@
 `plugin/` is the bench plugin `cob-candidate`: an open example of a vendor plugin. It brings
 the two EDS files, object panels with named command values, the system tests and the firmware download
 (CiA 302-3), plus a simulation of both apps for the bench's demo mode. It needs
-`canopen-bench` 1.0.205 or later (the bench reads a device's identity again after its
-boot-up, so the EDS follows the switch between FW and BL; and a boot-up answers one
-`wait_for`, so a case that switches twice waits for the second boot-up).
+`canopen-bench` 1.0.206 or later (the bench reads a device's identity again after its
+boot-up, so the EDS follows the switch between FW and BL; a boot-up answers one
+`wait_for`, so a case that switches twice waits for the second boot-up; and the object
+list of the bootloader, whose EDS has a domain object without a default, can be shown).
 
 ## Set up a bench
 

@@ -217,3 +217,17 @@ def test_the_system_tests_pass_on_the_demo_bus_except_the_one_that_needs_pieces(
                         "9105": "ERROR", "9106": "PASS", "9111": "PASS", "9112": "FAIL",
                         "9120": "PASS", "9140": "PASS", "9142": "PASS", "9143": "PASS",
                         "9144": "PASS"}
+
+
+def test_a_selected_bootloader_shows_its_objects(bench):
+    """0x1F50:01 is a domain written ``DefaultValue=`` in candidate_bl.eds. A bench before
+    1.0.206 could not build the object list from it, and the page stood still for as long as
+    a node in its bootloader was the selected device."""
+    assert _dev(bench, 1)["eds"] == "candidate_bl.eds"
+    bench.dispatch("dev_toggle", {"node": 1})
+    state = bench.snapshot()
+    assert state is not None
+    built = bench._catalog_from_eds("candidate_bl.eds")
+    assert not isinstance(built, str), built
+    rows = {(row[0], row[1]): row for group in built[0].values() for row in group}
+    assert rows[("0x1F50", "01")][5] == "—"

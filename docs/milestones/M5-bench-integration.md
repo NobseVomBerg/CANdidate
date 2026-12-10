@@ -66,10 +66,11 @@ listed in [testing.md](../testing.md).
 
 ## As built (so far)
 
-- Plugin `cob-candidate` 0.3.1, needs `canopen-bench>=1.0.205` (identity read
+- Plugin `cob-candidate` 0.3.2, needs `canopen-bench>=1.0.206` (identity read
   again after a boot-up, demo hooks know their devices, the node's own abort
   is reported; a boot-up answers one `wait_for`, `expect_emcy` hears an EMCY
-  that is cleared at once, a string object compares as characters). Modules: `image`, `download` (shared with `tools/update.py`),
+  that is cleared at once, a string object compares as characters; the
+  bootloader's object list builds). Modules: `image`, `download` (shared with `tools/update.py`),
   `swdl`, `steps` (`candidate.download` for the negative cases), `demo`,
   `plugin`; two panels with named command values, test cases TC9101 to TC9164.
 - Demo mode of the Bench: TC9101 to TC9104 and TC9106 pass; TC9105 (stop at
