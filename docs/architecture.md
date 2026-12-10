@@ -114,8 +114,10 @@ bus-off and TX overflow: [can-port.md](can-port.md).
 ## 7. Recovery
 
 `CONFIG_BOOTLOADER_FACTORY_RESET` with `OTA_DATA_ERASE`: holding the recovery
-pin for 5 s after reset erases `otadata` → BL. The pin is part of the board
-profile; a board without it disables the option. It is meant for a node
+pin for 5 s after reset erases `otadata` → BL. While the pin stays on GND,
+every reset ends in the BL again (the FW start of the BL included) and comes
+5 s later. The pin is part of the board profile; a board without it disables
+the option. It is meant for a node
 without USB access: over USB, `flash_all.py --boot bl` erases `otadata` the
 same way.
 

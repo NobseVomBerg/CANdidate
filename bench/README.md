@@ -3,8 +3,9 @@
 `plugin/` is the bench plugin `cob-candidate`: an open example of a vendor plugin. It brings
 the two EDS files, object panels with named command values, the system tests and the firmware download
 (CiA 302-3), plus a simulation of both apps for the bench's demo mode. It needs
-`canopen-bench` 1.0.196 or later (the bench reads a device's identity again after its
-boot-up, so the EDS follows the switch between FW and BL).
+`canopen-bench` 1.0.205 or later (the bench reads a device's identity again after its
+boot-up, so the EDS follows the switch between FW and BL; and a boot-up answers one
+`wait_for`, so a case that switches twice waits for the second boot-up).
 
 ## Set up a bench
 
@@ -41,8 +42,9 @@ number, read a text, write one byte, download, sleep) and imports neither the be
 python-canopen, so `tools/update.py` can run the same sequence through python-canopen.
 
 The bench sends the image segmented, never as a block transfer. In the self test that took
-41.1 s for 270 kB (block: 12.6 s); on a real bus with a USB adapter it is slower — measure in
-M5. Stop on the SWDL page ends the transfer; the node waits in its bootloader with 0x1F57 =
+41.1 s for 270 kB (block: 12.6 s). On a real bus it is slower: with an IXXAT USB-to-CAN V2 at
+500 kbit/s the whole SWDL step of TC9101 (to the bootloader, 257 kB segmented, image check,
+start) took 63.6 s. Stop on the SWDL page ends the transfer; the node waits in its bootloader with 0x1F57 =
 0x02 until the next download.
 
 ## System tests

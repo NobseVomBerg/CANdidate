@@ -26,12 +26,12 @@ recreated from them: read only what the task needs.
 | | Content | Status |
 |---|---|---|
 | [M0](milestones/M0-toolchain-hardware.md) | Toolchain, hardware check, raw CAN frames | done (bus check moved to M1) |
-| [M1](milestones/M1-can-port.md) | CANopenNode port, board profiles, persistence | self test done, bus test open (needs transceiver) |
-| [M2](milestones/M2-firmware-od.md) | FW object dictionary, LED, PDO, LSS, EDS in the Bench | self test done, Bench tests open (needs transceiver) |
-| [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | self test done; recovery pin and Bench test open |
+| [M1](milestones/M1-can-port.md) | CANopenNode port, board profiles, persistence | self test done; on the bus boot-up, heartbeat, SDO and LED polarity ok; bus-off by a short open |
+| [M2](milestones/M2-firmware-od.md) | FW object dictionary, LED, PDO, LSS, EDS in the Bench | done |
+| [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | self test and Bench tests on the bus done; NVS kept after the recovery pin not checked yet |
 | [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | self test done; `update.py` on a real bus open |
-| [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | plugin and 33 system test cases written (Bench session), demo-mode tests pass; bus tests open |
-| [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, module template | store/restore, fault injection, factory data, rollback: self test done; CI runs; module, README open |
+| [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | plugin and 33 system test cases (Bench session); all pass on a real bus, the 3 operator cases in runs of their own |
+| [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, module template | store/restore, fault injection, factory data, rollback: self test done, store/restore and fault injection also on the bus; CI runs; module, README open |
 
 Set the status to `in progress` / `done` in the same change that does the work.
 

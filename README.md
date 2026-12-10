@@ -20,8 +20,10 @@ damaged firmware image, rollback of a firmware that does not come up,
 store / restore of parameters, fault injection
 (emergency, heartbeat pause, SDO delay, bus-off). A CANopen Bench plugin
 (`bench/plugin/`) brings EDS files, panels, the firmware download and system
-tests; it has run in the Bench's demo mode only. Not done yet: tests on a real
-bus, including the update script `tools/update.py`. Progress per milestone is in [docs/](docs/README.md).
+tests. On a real bus (ESP32 mini board with the Adafruit CAN Pal, IXXAT
+USB-to-CAN V2) all 33 of its system tests pass. Not done yet: the update script
+`tools/update.py` on a real bus. Progress per milestone is in
+[docs/](docs/README.md).
 
 ## Kurzbeschreibung (Deutsch)
 

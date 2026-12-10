@@ -22,8 +22,8 @@ port with its task and locking model is in
 - Bus-off: the driver starts the recovery at once. The stack is told about
   the bus-off only when the node is active again, because no frame can leave
   before: EMCY 0x8140, then EMCY 0x0000. The communication error switches the
-  node to pre-operational; the master starts it again. Verified in the self
-  test with a provoked bus-off (0x2100:04), not yet on a real bus.
+  node to pre-operational; the master starts it again. Verified with a
+  provoked bus-off (0x2100:04) in the self test and on a real bus (TC9163).
 - TX overflow is cleared as in the fork's fix (not only when an error counter
   changes).
 - Pins, bitrate and node-ID never come from constants in code: pins from the

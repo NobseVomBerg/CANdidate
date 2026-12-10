@@ -92,11 +92,13 @@ stage starts at 0.
 
 Needs a person (jumper wire from the recovery pin to GND):
 
-- [ ] Pin held 5 s at reset → BL boots; NVS content is kept.
+- [ ] Pin held 5 s at reset → BL boots (TC9145, 2026-12-10); NVS content is
+      kept (not checked yet).
 
-Deferred until a transceiver is wired:
+On a real bus:
 
-- [ ] `04_bootloader` written and green in the Bench report.
+- [x] TC9140 to TC9146 written and green in the Bench report (2026-12-10;
+      TC9145 and TC9146, which need an operator, in a run of their own).
 
 ## Verified by the self test
 

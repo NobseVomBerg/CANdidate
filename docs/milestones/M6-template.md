@@ -120,8 +120,8 @@ unconfirmed image as aborted and then has no valid selection, so it starts
       0x1018:04 (seen in the start log).
 - [x] CI run on GitHub is green.
 
-Deferred until a transceiver is wired: bus-off on a real bus, the system tests
-in `bench/tests/06_template.yaml`.
+On a real bus (2026-12-10): TC9150 to TC9152 and TC9160 to TC9164 pass,
+bus-off and recovery (TC9163) included.
 
 ## As built
 

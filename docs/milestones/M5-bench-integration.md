@@ -66,9 +66,10 @@ listed in [testing.md](../testing.md).
 
 ## As built (so far)
 
-- Plugin `cob-candidate` 0.3.0, needs `canopen-bench>=1.0.196` (identity read
+- Plugin `cob-candidate` 0.3.1, needs `canopen-bench>=1.0.205` (identity read
   again after a boot-up, demo hooks know their devices, the node's own abort
-  is reported). Modules: `image`, `download` (shared with `tools/update.py`),
+  is reported; a boot-up answers one `wait_for`, `expect_emcy` hears an EMCY
+  that is cleared at once, a string object compares as characters). Modules: `image`, `download` (shared with `tools/update.py`),
   `swdl`, `steps` (`candidate.download` for the negative cases), `demo`,
   `plugin`; two panels with named command values, test cases TC9101 to TC9164.
 - Demo mode of the Bench: TC9101 to TC9104 and TC9106 pass; TC9105 (stop at
@@ -77,7 +78,11 @@ listed in [testing.md](../testing.md).
   refused image, stop at 50 % followed by a good update.
 - Self test in loopback (step 43): a segmented download of 270 kB takes
   41 s; the BL answers the last segment after the image check, 112 ms later.
-- Verify in M5, on the bus: the duration of a segmented download, TC9105,
-  and the stop from the Bench. It ends the transfer short (python-canopen
-  sends the last segment) instead of an SDO abort; the BL answers 0x06070013
-  and sets 0x1F57 = 0x02.
+- The stop from the Bench ends the transfer short (python-canopen sends the
+  last segment) instead of an SDO abort; the BL answers 0x06070013 and sets
+  0x1F57 = 0x02.
+- On a real bus (2026-12-10, Bench 1.0.205): all 30 cases without an operator
+  pass in one report, TC9123, TC9145 and TC9146 in runs of their own; the time
+  of a download there is in [bench/README.md](../../bench/README.md). TC9105
+  stops after 128312 bytes with 0x1F57 = 0x02, and the good update after it
+  runs.

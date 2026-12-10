@@ -4,14 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cob-candidate"
-version = "0.3.0"
+version = "0.3.1"
 description = "CANopen Bench plugin for CANdidate, the ESP32 CANopen reference node: EDS, panels, CiA 302-3 firmware download, system tests"
 license = "MIT"
 authors = [{name = "NobseVomBerg"}]
 requires-python = ">=3.10"
 # 1.0.196: the identity is read again after a boot-up, a demo hook can tell its devices,
 # and a download the node refuses reports the node's own abort
-dependencies = ["canopen-bench>=1.0.196,<2"]
+# 1.0.205: a boot-up answers one wait_for (TC9140, 9141, 9143, 9152 wait for two within
+# 400 ms), expect_emcy hears an EMCY that is cleared at once (TC9163), and a string
+# object compares as characters (0x1009 in TC9111)
+dependencies = ["canopen-bench>=1.0.205,<2"]
 
 [project.urls]
 Repository = "https://github.com/NobseVomBerg/CANdidate"

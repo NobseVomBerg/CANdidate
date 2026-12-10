@@ -6,8 +6,12 @@ steps:
   - can_send: {cob: "0x7E5", data: ["0x04", 1, 0, 0, 0, 0, 0, 0]}
   - can_send: {cob: "0x7E5", data: ["0x13", 0, 2, 0, 0, 0, 0, 0]}
   - wait_for: {cob: "0x7E4", data: "13 00", timeout: 1}
+  # index 8 (10 kbit/s) is a rate of the table that this node does not offer:
+  # CANopenNode answers error code 0xFF with the specific code 1 (CO_LSSslave.c);
+  # self-test step 12 expects the same
   - can_send: {cob: "0x7E5", data: ["0x13", 0, 8, 0, 0, 0, 0, 0]}
-  - wait_for: {cob: "0x7E4", data: "13 01", timeout: 1}
+  - wait_for: {cob: "0x7E4", data: "13 FF 01", timeout: 1}
+  # index 5 is reserved in the table: error code 1
   - can_send: {cob: "0x7E5", data: ["0x13", 0, 5, 0, 0, 0, 0, 0]}
   - wait_for: {cob: "0x7E4", data: "13 01", timeout: 1}
   - can_send: {cob: "0x7E5", data: ["0x04", 0, 0, 0, 0, 0, 0, 0]}

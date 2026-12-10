@@ -75,11 +75,12 @@ labels, so the `.xdd` is edited directly.
 - [x] Normal and self-test build pass without warnings from own code.
 - [x] Self test: all M1 and M2 steps ok, `SELFTEST PASS`.
 
-Deferred until a transceiver is wired:
+On a real bus:
 
-- [ ] EDS loaded in the Bench and assigned to the node.
-- [ ] `01_basic`, `02_led`, `03_lss` written and green in the Bench report.
-- [ ] LED polarity seen on the board.
+- [x] EDS loaded in the Bench and assigned to the node.
+- [x] TC9110 to TC9132 written and green in the Bench report (2026-12-10;
+      TC9123, which needs an operator, in a run of its own).
+- [x] LED polarity seen on the board (TC9123, 2026-12-10: active high).
 
 ## Known gap in the Bench
 

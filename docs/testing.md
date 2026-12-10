@@ -32,7 +32,10 @@
 
 The cases are files in `bench/plugin/cob_candidate/testcases/`. Each starts
 and ends with the FW running at node-ID 0x10, LED off, heartbeat 1000 ms,
-nothing stored. None has run on a real bus yet.
+nothing stored. On a real bus (the tested setup in
+[hardware.md](hardware.md), IXXAT USB-to-CAN V2, 500 kbit/s, Bench 1.0.205)
+all 30 cases without an operator passed in one report on 2026-12-10, and
+TC9123, TC9145 and TC9146, which need an operator, in runs of their own.
 
 A Bench test case cannot check: the data length of a frame (a boot-up has
 exactly one byte), times below about 1 s (heartbeat periods are tested at

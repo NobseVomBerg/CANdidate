@@ -62,13 +62,13 @@ Build:
 - [x] Normal and self-test build pass without warnings from own code.
 - [x] No GPIO number outside `boards/`.
 
-Deferred until a transceiver is wired (normal build):
+On a real bus (normal build):
 
-- [ ] Boot-up and heartbeat in the Bench trace, SDO read of 0x1018 from the
-      Bench, no error frames.
+- [x] Boot-up and heartbeat in the Bench trace, SDO read of 0x1018 from the
+      Bench, no error frames (TC9110, TC9111, 2026-12-10).
 - [ ] Short CANH–CANL briefly: the node recovers from bus-off by itself
       (the bus-off event goes through the RX queue; watch for a lost event).
-- [ ] LED polarity seen on the board.
+- [x] LED polarity seen on the board (TC9123, 2026-12-10: active high).
 
 ## Decisions taken here
 
