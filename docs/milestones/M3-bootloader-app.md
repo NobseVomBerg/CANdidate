@@ -92,8 +92,11 @@ stage starts at 0.
 
 Needs a person (jumper wire from the recovery pin to GND):
 
-- [ ] Pin held 5 s at reset → BL boots (TC9145, 2026-12-10); NVS content is
-      kept (not checked yet).
+- [x] Pin held 5 s at reset → BL boots (TC9145, 2026-12-10); NVS content is
+      kept (2026-12-11, on the bus): node-ID 0x0F stored by LSS, 0x1017 saved
+      as 800 ms in the BL and 900 ms in the FW; after the reset the BL answered
+      at 0x0F with 800 ms, the FW CRC in 0x1F56:01 and 0x1F51 = 0, and the FW
+      it started had 900 ms.
 
 On a real bus:
 
