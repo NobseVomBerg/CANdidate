@@ -31,7 +31,7 @@ recreated from them: read only what the task needs.
 | [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | done |
 | [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | done |
 | [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | plugin and 33 system test cases (Bench session); all pass on a real bus, the 3 operator cases in runs of their own |
-| [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, module template | store/restore, fault injection, factory data, rollback: self test done, store/restore and fault injection also on the bus; CI runs; module, README open |
+| [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, module template | store/restore, fault injection, factory data, rollback: self test done, store/restore and fault injection also on the bus; CI runs; README quick start done; module open |
 
 Set the status to `in progress` / `done` in the same change that does the work.
 

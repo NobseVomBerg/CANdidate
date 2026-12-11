@@ -47,6 +47,45 @@ als Testgerät für die CANopen Bench und als Vorlage für eigene Geräte.
 - Board profiles: pins and features are configuration, not code
 - EDS files, object panels, download plugin and system tests for CANopen Bench
 
+## Quick start
+
+You need the `d1mini32` board, the Adafruit CAN Pal, a CAN adapter supported
+by python-can (tested: IXXAT USB-to-CAN V2) and this repository with its
+submodule:
+
+```
+git clone --recursive https://github.com/NobseVomBerg/CANdidate
+cd CANdidate
+```
+
+1. **Wire** the board and the CAN Pal as in the picture above. Table,
+   termination and a photo:
+   [docs/hardware.md](docs/hardware.md#on-the-adafruit-can-pal-tested-setup).
+2. **Flash** both apps over USB, in an activated ESP-IDF v6.1.1 environment
+   (installation: [M0](docs/milestones/M0-toolchain-hardware.md)):
+
+   ```
+   python tools/flash_all.py --port <port>
+   ```
+
+   The node starts the firmware with node-ID 0x10 at 500 kbit/s (LSS changes
+   both) and sends its heartbeat on 0x710 once a second.
+3. **Update** the firmware over CAN, without ESP-IDF. The image comes from
+   `firmware/build/` or, as `candidate_fw_<version>_d1mini32.bin`, from the
+   [latest release](https://github.com/NobseVomBerg/CANdidate/releases/latest):
+
+   ```
+   pip install -r tools/requirements.txt
+   python tools/update.py --interface ixxat --channel 0 --node 0x10 firmware/build/candidate_fw.bin
+   ```
+
+   `--interface` takes any python-can interface (`pcan`, `socketcan`, …). A
+   program that holds the adapter, such as CANopen Bench, must release it
+   first. The steps of an update: [architecture.md](docs/architecture.md) §6.
+
+To test the node with CANopen Bench, set up the plugin as in
+[bench/README.md](bench/README.md).
+
 ## Documentation
 
 Start at [docs/README.md](docs/README.md): architecture, hardware, object

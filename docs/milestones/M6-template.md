@@ -92,11 +92,17 @@ unconfirmed image as aborted and then has no valid selection, so it starts
 - An image selected by `flash_all.py` has no state and is never rolled back.
 - Versions: BL 0.4.0, FW 0.5.0.
 
+## G. README quick start
+
+`README.md` has a quick start (2026-12-11): wire as in the picture and
+[hardware.md](../hardware.md), clone with the submodule, flash with
+`tools/flash_all.py`, update over CAN with `tools/update.py` and an image from
+`firmware/build/` or a release. It links to the docs instead of repeating them.
+
 ## Open blocks
 
 - **F. Module template:** write the first real module after
   [modules/_template.md](../modules/_template.md); adjust the template.
-- **G. README:** quick start (wire, flash, update), once the bus tests are done.
 
 ## Self test (FW, after step 33)
 
