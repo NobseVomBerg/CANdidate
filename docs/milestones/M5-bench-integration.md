@@ -64,6 +64,9 @@ listed in [testing.md](../testing.md).
 - [ ] All system test cases green in one report.
 - [ ] `bench/README.md` is enough to set up a fresh Bench.
 
+Before the 1.0.0 tag: decision D1 of [M9](M9-wifi-ota.md) (two app slots for
+OTA over WiFi).
+
 ## As built (so far)
 
 - Plugin `cob-candidate` 0.3.2, needs `canopen-bench>=1.0.206` (identity read

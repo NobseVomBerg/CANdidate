@@ -9,9 +9,11 @@ a task needs; `docs/architecture.md` first.
 - `components/CANopenNode/` — submodule of the fork, never edited locally
 - `components/co_port_esp32/` — CANopenNode driver on `esp_twai`, tasks, LSS
 - `components/candidate_common/` — board profile, persistence (NVS), versions
+- `components/mod_<name>/` — optional modules (sensor, display, WiFi …), FW only (from M7)
 - `bootloader_app/` — BL app (`factory`): `main/`, `od/`
 - `firmware/` — FW app (`ota_0`): `main/`, `od/`
 - `boards/` — one `<name>.defaults` per board
+- `setups/` — one `<name>.defaults` per setup: the modules a build contains (from M7)
 - `partitions.csv` — shared flash layout
 - `tools/` — `flash_all.py`, `update.py`, `nanobot-skills/`
 - `tests/` — host tests (pytest), see `docs/testing.md`

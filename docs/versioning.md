@@ -53,3 +53,7 @@ Four version numbers, all `major.minor.patch`.
 | M5 done (Bench integration, all system tests green) | 1.0.0 | 1.0.0 | 1.0.0 |
 
 The table is a guide: the rules above decide, and a number is never reused.
+
+After 1.0.0 the module milestones M7 and M8 raise minor versions. The two app
+slots of M9 are a major step unless they land before 1.0.0 (decision D1 in
+[M9](milestones/M9-wifi-ota.md)).

@@ -71,7 +71,10 @@ One `partitions.csv` in the repo root, used by both apps.
 - `idf.py flash` would write an app into `factory`; flashing is done only by
   `tools/flash_all.py` with explicit offsets.
 - The build's size check compares every app with the smallest app partition
-  (`factory`, 512 kB), also the FW that lives in the 2 MB slot.
+  (`factory`, 512 kB), also the FW that lives in the 2 MB slot. Modules will
+  outgrow that: M7 checks the FW against its own slot.
+- Planned: a second FW slot for OTA over WiFi
+  ([M9](milestones/M9-wifi-ota.md), decision before 1.0.0).
 - The IDF bootloader with the recovery and rollback options is 0x6b60 of
   0x7000 bytes (4 % free). If an IDF update makes it grow, lower `CONFIG_BOOTLOADER_LOG_LEVEL`.
 
@@ -144,3 +147,15 @@ access: over USB, `flash_all.py --boot bl` erases `otadata` the same way.
 - Bitrates `twai_new_node_onchip` accepts on the ESP32 (self test step 8):
   1000, 800, 500, 250, 125, 50, 20 kbit/s. 10 kbit/s is rejected
   ("bitrate can't achieve"); the LSS bit rate check refuses it.
+
+## 9. Optional modules (planned, M7 to M9)
+
+- Sensors, displays, WiFi and the like are modules: one component
+  `components/mod_<name>/` each, switched on by a setup file
+  `setups/<name>.defaults`. The default build has none and stays the
+  reference node. Rules and list: [modules/README.md](modules/README.md).
+- Only the FW takes modules; the BL stays the small CAN rescue app.
+- Each setup gets its own OD and EDS (base XDD plus module fragments);
+  0x2000:05 lists the modules of a build, 0x1021 carries its EDS.
+- Shared buses (I2C, SPI) belong to `candidate_common`. The CANopen tasks run
+  on core 1, module tasks below their priority, WiFi on core 0.

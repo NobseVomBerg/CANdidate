@@ -99,10 +99,11 @@ unconfirmed image as aborted and then has no valid selection, so it starts
 `tools/flash_all.py`, update over CAN with `tools/update.py` and an image from
 `firmware/build/` or a release. It links to the docs instead of repeating them.
 
-## Open blocks
+## Moved to M7
 
-- **F. Module template:** write the first real module after
-  [modules/_template.md](../modules/_template.md); adjust the template.
+- **F. Module template:** the first real module and the update of
+  [modules/_template.md](../modules/_template.md) are part of
+  [M7](M7-module-system.md).
 
 ## Self test (FW, after step 33)
 

@@ -19,7 +19,7 @@ recreated from them: read only what the task needs.
 | [versioning.md](versioning.md) | BL, FW and project versions, when to raise them, tags | changing a version, tagging |
 | [testing.md](testing.md) | Test levels, system tests with CANopen Bench | writing or running tests |
 | [milestones/](milestones/) | One file per milestone: goal, files, steps, acceptance | working on that milestone |
-| [modules/](modules/) | One file per optional software module (display, sensor, motor …) | adding or using a module |
+| [modules/](modules/README.md) | The module system and one file per optional module (sensor, display, WiFi …) | adding or using a module |
 
 ## Milestones
 
@@ -31,7 +31,10 @@ recreated from them: read only what the task needs.
 | [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | done |
 | [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | done |
 | [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | plugin and 33 system test cases (Bench session); all pass on a real bus, the 3 operator cases in runs of their own |
-| [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, module template | store/restore, fault injection, factory data, rollback: self test done, store/restore and fault injection also on the bus; CI runs; README quick start done; module open |
+| [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, README | done; the first module (block F) moved to M7 |
+| [M7](milestones/M7-module-system.md) | Module system (setups, OD per setup, shared buses), first module: temperature and humidity | planned |
+| [M8](milestones/M8-display-motion.md) | Modules: motion detector, displays | planned |
+| [M9](milestones/M9-wifi-ota.md) | WiFi module, OTA over WiFi with two app slots | planned; layout decision before 1.0.0 |
 
 Set the status to `in progress` / `done` in the same change that does the work.
 

@@ -1,0 +1,68 @@
+# M7 – Module system and the first module
+
+**Goal:** a build takes optional modules, chosen by a setup file. The first
+module, a temperature and humidity sensor on I2C, runs on a real bus. The
+default build stays the reference node.
+
+**Needs:** M6 (its block F moved here). The rules this milestone builds are
+in [modules/README.md](../modules/README.md).
+
+## Decisions
+
+- One OD per setup, made from the base XDD and the module fragments.
+  Rejected: all module objects in the one OD. The EDS would list objects
+  without code behind them, and PDOs could map objects that do nothing.
+- The FW carries the EDS of its setup in 0x1021. How the Bench gets the EDS
+  of a setup (reading 0x1021, or a choice by the module mask in the plugin)
+  is settled with the Bench session in step 8.
+- The CANopen tasks move to core 1 now, before any module adds load.
+- Open (owner): the sensor, SHT3x, AHT20 or BME280, by what is at hand.
+
+## Files
+
+| Path | Content |
+|---|---|
+| `cmake/candidate.cmake` | `SETUP` appends `setups/<SETUP>.defaults` |
+| `setups/climate.defaults` | `CONFIG_CANDIDATE_CLIMATE_ENABLE=y` |
+| `tools/od_export.py` | `--setup <name>`: merge the fragments, write `setups/<name>/od/` and the EDS |
+| `tools/flash_all.py` | `--setup <name>`, build folder `build_<setup>` |
+| `components/candidate_common/bus_i2c.c/.h` | one I2C master bus; pins `CANDIDATE_PIN_I2C_SDA/SCL` |
+| `components/co_port_esp32/co_app.c` | tasks pinned to `CANDIDATE_CO_CORE` (default 1) |
+| `firmware/main/modules.c/.h` | hooks of the enabled modules |
+| `firmware/od/candidate_fw.xdd` | 0x2000:05 module mask, 0x1021, 0x1022 |
+| `components/mod_climate/` | driver, task, `od/climate.xdd` |
+| `docs/modules/climate.md` | made from the template |
+| `docs/modules/_template.md` | adjusted: fragment, setup, mask bit, test range |
+| `.github/workflows/build.yml` | one build per setup |
+
+## Steps
+
+1. Setup mechanism with an empty setup. The default build must not change
+   (same OD, same EDS, same image apart from the build date).
+2. Size check: today every app is checked against `factory` (512 kB,
+   [architecture.md](../architecture.md) §3). Point the FW's check at its own
+   slot, so a FW with modules may grow past 512 kB.
+3. 0x2000:05 and `modules.c`; FW minor version up (new OD object).
+4. `od_export.py --setup`: merge, generate, commit the generated files.
+5. CANopen tasks on core 1. The TWAI driver is installed from a task on core
+   1, so its interrupt runs there too. Heartbeat timing unchanged (TC9113,
+   `trace_timing` of the Bench).
+6. `bus_i2c`, then `mod_climate`: temperature in 0x6401:01 (0.01 °C),
+   humidity in 0x6401:02 (0.01 %RH), both in TPDO2, period in 0x2200:02,
+   status in 0x2200:03, an EMCY when the sensor stops answering.
+7. 0x1021 / 0x1022: embed the EDS of the setup, format 0 (ASCII) first.
+8. Bench session ("Vendor-Plugin lokal"): EDS of a setup, test cases TC92xx,
+   skip by the module mask.
+9. Docs: `climate.md`, the template, the I2C pins in hardware.md.
+
+## Acceptance
+
+- [ ] Default build: OD and EDS unchanged apart from 0x2000:05, 0x1021 and
+      0x1022; all system tests still green.
+- [ ] Setup `climate` builds without warnings; CI builds every setup.
+- [ ] On the bus: temperature and humidity by SDO and by TPDO, plausible at
+      room temperature.
+- [ ] Sensor unplugged → EMCY, status "no answer"; plugged in again → the
+      values come back by themselves.
+- [ ] Heartbeat timing with the module running is the same as without it.
+- [ ] The EDS read from 0x1021 equals the generated file of the setup.
