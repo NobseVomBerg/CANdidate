@@ -33,9 +33,16 @@
 The cases are files in `bench/plugin/cob_candidate/testcases/`. Each starts
 and ends with the FW running at node-ID 0x10, LED off, heartbeat 1000 ms,
 nothing stored. On a real bus (the tested setup in
-[hardware.md](hardware.md), IXXAT USB-to-CAN V2, 500 kbit/s, Bench 1.0.205)
-all 30 cases without an operator passed in one report on 2026-12-10, and
-TC9123, TC9145 and TC9146, which need an operator, in runs of their own.
+[hardware.md](hardware.md), IXXAT USB-to-CAN V2, 500 kbit/s) all 31 cases
+without an operator passed in one report on 2026-12-14 (Bench 1.0.206,
+plugin 0.4.0, BL 0.5.0, FW 0.6.0).
+
+The three cases that need an operator are not part of a regular run (owner,
+2026-12-14). Run them when a change touches what they check: TC9123 the LED,
+its pin or its polarity; TC9145 the recovery pin or the options of the IDF
+bootloader; TC9146 the LED of the BL. They last passed on 2026-12-10; the
+recovery pin was checked again by hand with two FW slots on 2026-12-14
+([M9](milestones/M9-wifi-ota.md)).
 
 A Bench test case cannot check: the data length of a frame (a boot-up has
 exactly one byte), times below about 1 s (heartbeat periods are tested at

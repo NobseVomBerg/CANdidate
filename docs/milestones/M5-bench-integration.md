@@ -59,10 +59,19 @@ listed in [testing.md](../testing.md).
 
 ## Acceptance
 
-- [ ] Update from the Bench UI works from FW and from BL state.
-- [ ] Panels read and write the listed objects on both identities.
-- [ ] All system test cases green in one report.
-- [ ] `bench/README.md` is enough to set up a fresh Bench.
+- [x] Update from the Bench UI works from FW and from BL state (2026-12-14:
+      the SWDL function started through the HTTP API with the call of its
+      Start button; both times 0.6.0 ran afterwards with the file's CRC).
+- [x] Panels read and write the listed objects on both identities
+      (2026-12-14: all 7 FW and 5 BL boxes read in full; LED, heartbeat, SDO
+      delay and program control written, the LED read back over SDO).
+- [x] All automated system test cases green in one report (2026-12-14, Bench
+      1.0.206, plugin 0.4.0: 31 cases). The three operator cases run only
+      when a change touches what they check (owner, 2026-12-14; see
+      [testing.md](../testing.md)).
+- [x] `bench/README.md` is enough to set up a fresh Bench (read against the
+      bench on the development machine, 2026-12-14; not tried on a second
+      machine).
 
 Before the acceptance run: part 1 of [M9](M9-wifi-ota.md), the second FW slot
 (decided 2026-12-13, done 2026-12-14), so that 1.0.0 has its final flash

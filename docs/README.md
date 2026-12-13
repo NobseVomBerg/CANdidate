@@ -31,7 +31,7 @@ recreated from them: read only what the task needs.
 | [M2](milestones/M2-firmware-od.md) | FW object dictionary, LED, PDO, LSS, EDS in the Bench | done |
 | [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | done |
 | [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | done |
-| [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | plugin and 33 system test cases (Bench session); all pass on a real bus, the 3 operator cases in runs of their own; acceptance run after M9 part 1 |
+| [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | done (2026-12-14): plugin 0.4.0, 34 system test cases; the 31 automated ones pass in one report on a real bus |
 | [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, README | done; the first module (block F) moved to M7 |
 | [M7](milestones/M7-module-system.md) | Module system (setups, OD per setup, shared buses), first module: temperature and air pressure (BMP085) | planned |
 | [M8](milestones/M8-display-motion.md) | Modules: motion detector, displays, value logger on SD card | planned |
