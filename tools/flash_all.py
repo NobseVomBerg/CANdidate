@@ -3,10 +3,12 @@
 Usage: python tools/flash_all.py --port COM9 [--selftest] [--boot fw|bl] [--no-build] [--erase] [--fctry <file>]
 
 Flash layout (partitions.csv): IDF bootloader 0x1000, partition table 0x8000, bootloader app (factory) 0x10000,
-firmware (ota_0) 0x90000; with --selftest a second copy of the firmware image goes to 0x2A0000 (not in the partition
-table), the source of the self-test download. --fctry <file> (from tools/make_fctry.py) writes the factory data to
-fctry 0x290000 (max 0x6000 bytes); without it the partition is left alone, --erase empties it. Afterwards otadata is erased, so the board starts in the bootloader app; with --boot fw
-(default) ota_0 is selected, so it starts the firmware. Run it in the activated ESP-IDF environment.
+firmware (ota_0) 0x90000; the first sector of the second FW slot (ota_1, 0x210000) is erased, so no older FW there
+stays startable. With --selftest a second copy of the firmware image goes to 0x3A0000 (not in the partition table),
+the source of the self-test download. --fctry <file> (from tools/make_fctry.py) writes the factory data to fctry
+0x390000 (max 0x6000 bytes); without it the partition is left alone, --erase empties it. Afterwards otadata is erased,
+so the board starts in the bootloader app; with --boot fw (default) ota_0 is selected, so it starts the firmware.
+Run it in the activated ESP-IDF environment.
 --selftest builds and flashes the self-test variants (build_selftest) of both apps.
 """
 
@@ -21,9 +23,10 @@ ROOT = Path(__file__).resolve().parent.parent
 IDF_PATH = Path(os.environ.get("IDF_PATH", ""))
 OTADATA = (0xD000, 0x2000)
 FW_OFFSET = 0x90000
-SOURCE_OFFSET = 0x2A0000  # behind the last partition: copy of the FW image, source of the self-test download
-SOURCE_MAX = 0x100000
-FCTRY_OFFSET = 0x290000
+FW1_OFFSET = 0x210000  # ota_1: its first sector is erased
+SOURCE_OFFSET = 0x3A0000  # behind the last partition: copy of the FW image, source of the self-test download
+SOURCE_MAX = 0x60000
+FCTRY_OFFSET = 0x390000
 FCTRY_MAX = 0x6000
 
 
@@ -56,7 +59,7 @@ def main() -> int:
     ap.add_argument("--boot", choices=["fw", "bl"], default="fw")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--erase", action="store_true", help="erase the whole flash first (also NVS)")
-    ap.add_argument("--fctry", type=Path, help="factory data image from tools/make_fctry.py, written to 0x290000")
+    ap.add_argument("--fctry", type=Path, help="factory data image from tools/make_fctry.py, written to 0x390000")
     ap.add_argument("--baud", default="460800")
     args = ap.parse_args()
 
@@ -103,6 +106,7 @@ def main() -> int:
     for off, path in sorted(files.items()):
         write += [f"0x{off:x}", path]
     run(esptool + write)
+    run(esptool + ["erase-region", f"0x{FW1_OFFSET:x}", "0x1000"])
     run(esptool + ["erase-region", f"0x{OTADATA[0]:x}", f"0x{OTADATA[1]:x}"])
 
     if args.boot == "fw":

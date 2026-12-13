@@ -36,6 +36,8 @@ class FakeLink:
         self.download_abort = None
         self.status = None       # forced 0x1F57:01 answer
         self.crc_override = None
+        self.crc_in_fw = None    # 0x1F56:01 of the FW that answers after the start
+        self.never_starts = False
         self.never_boots = False
         self.sleeps = []
         self.progress_calls = []
@@ -59,6 +61,8 @@ class FakeLink:
                 return self.status
             return 0x00 if self.valid else 0x02
         if (index, sub) == (0x1F56, 1):
+            if self.running == "fw" and self.crc_in_fw is not None:
+                return self.crc_in_fw
             if self.crc_override is not None:
                 return self.crc_override
             return zlib.crc32(self.stored)
@@ -78,6 +82,8 @@ class FakeLink:
                     self.silent = 10 ** 9
             elif value == START and self.running == "bl" and self.valid:
                 self._switch("fw")
+                if self.never_starts:
+                    self.silent = 10 ** 9
 
     def download(self, index, sub, data, progress, timeout):
         assert (index, sub) == (0x1F50, 1)
@@ -221,3 +227,23 @@ def test_bootloader_never_answers():
     assert err.value.step == "boot-up"
     assert time.monotonic() - began < 2
     assert "flashing" not in link.phases
+
+
+def test_a_rolled_back_fw_is_told_by_its_crc():
+    """The new FW did not confirm itself and the IDF bootloader started the previous one: it
+    answers with the FW's product code, but 0x1F56 is the CRC of its own image."""
+    link = FakeLink("fw")
+    link.crc_in_fw = 0x0BADF00D
+    with pytest.raises(UpdateFailed) as err:
+        run(link)
+    assert err.value.step == "boot-up"
+    assert "previous FW runs again" in err.value.reason and "0x0BADF00D" in err.value.reason
+
+
+def test_the_start_is_waited_for_with_its_own_timeout():
+    link = FakeLink("bl")
+    link.never_starts = True
+    with pytest.raises(UpdateFailed) as err:
+        run(link, bootup_timeout=5, start_timeout=0.3)
+    assert err.value.step == "boot-up" and "within 0.3 s" in err.value.reason
+    assert download.START_TIMEOUT_S > 10    # longer than the FW's confirm timeout

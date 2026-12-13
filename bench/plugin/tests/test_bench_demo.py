@@ -14,7 +14,9 @@ from canopen_bench.db import Db  # noqa: E402
 from canopen_bench.panelspec import load_panels  # noqa: E402
 from images import make_app_image  # noqa: E402
 
+from cob_candidate.demo import FW_VERSION  # noqa: E402
 from cob_candidate.download import PRODUCT_BL, PRODUCT_FW  # noqa: E402
+from cob_candidate.image import version_code  # noqa: E402
 from cob_candidate.plugin import CandidatePlugin  # noqa: E402
 from cob_candidate.steps import DownloadStep  # noqa: E402
 
@@ -24,7 +26,8 @@ def firmware(tmp_path):
     folder = tmp_path / "firmware"
     folder.mkdir()
     # larger than the 100000 bytes TC9104 keeps of it
-    (folder / "candidate_fw.bin").write_bytes(make_app_image(version="0.6.0", payload=150000))
+    # a version the simulated FW does not run, so an update shows
+    (folder / "candidate_fw.bin").write_bytes(make_app_image(version="0.7.0", payload=150000))
     return folder
 
 
@@ -86,7 +89,7 @@ def test_the_package_seeds_both_identities_and_their_files(bench):
 def test_the_firmware_folder_lists_a_candidate_fw_image_and_nothing_else(bench, firmware):
     plugin = CandidatePlugin()
     described = plugin.describe_firmware(firmware / "candidate_fw.bin")
-    assert described["ver"] == "0.6.0" and "CRC-32" in described["meta"]
+    assert described["ver"] == "0.7.0" and "CRC-32" in described["meta"]
     (firmware / "candidate_bl.bin").write_bytes(make_app_image(project="candidate_bl"))
     (firmware / "notes.txt").write_text("not an image")
     assert plugin.describe_firmware(firmware / "candidate_bl.bin") is None
@@ -101,7 +104,7 @@ def test_the_test_cases_and_panels_load(bench):
         loaded = {tid: tc for tid, tc in bench.testcases.items() if tid.startswith("91")}
     shipped = sorted(f.name.split("_")[0][2:] for f in
                      (CandidatePlugin().testcase_dirs()[0]).glob("TC*.yaml"))
-    assert sorted(loaded) == shipped and len(shipped) == 33
+    assert sorted(loaded) == shipped and len(shipped) == 34
     assert all(tc.error is None for tc in loaded.values()), {t: c.error for t, c in loaded.items()}
     panels = load_panels(CandidatePlugin().object_panels())
     assert sorted(p.name for p in panels) == ["CANdidate BL", "CANdidate FW"]
@@ -128,7 +131,7 @@ def test_an_update_from_the_fw(bench):
     verdict, said = _swdl(bench, node)
     assert verdict == "ok", said
     assert bench.swdl_phase[node] == "done" and bench.swdl_prog[node] == 100
-    assert bench.bus.sdo_read(node, "0x100A", "00").value == "0.6.0"
+    assert bench.bus.sdo_read(node, "0x100A", "00").value == "0.7.0"
     assert bench.bus.sdo_read(node, "0x1018", "02").value == f"0x{PRODUCT_FW:08X}"
 
 
@@ -139,7 +142,7 @@ def test_an_update_from_a_bootloader_without_a_fw_starts_it_and_the_eds_follows(
     assert verdict == "ok", said
     _settle(bench)
     dev = _dev(bench, node)
-    assert (dev["eds"], dev["ident"], dev["fw"]) == ("candidate_fw.eds", "0x0·0x43440001", "0.6.0")
+    assert (dev["eds"], dev["ident"], dev["fw"]) == ("candidate_fw.eds", "0x0·0x43440001", "0.7.0")
 
 
 def test_the_fw_goes_to_its_bootloader_and_back(bench):
@@ -173,12 +176,15 @@ def test_another_project_is_refused_at_the_header_and_the_fw_stays(bench):
     assert bench.bus.sdo_write(3, "0x1F51", "01", "0x01").ok   # the installed FW still starts
 
 
-def test_a_cut_image_and_a_flipped_bit_are_refused_at_the_end(bench):
+def test_a_cut_image_and_a_flipped_bit_are_refused_at_the_end_and_the_fw_stays(bench):
     for change in ({"cut": 5000}, {"flip": 3000}):
         verdict, said = _step(bench, 3, file="candidate_fw.bin", expect_abort="0x08000020",
                               expect_status="0x06", **change)
         assert verdict == "ok", (change, said)
-    assert not bench.bus.sdo_write(3, "0x1F51", "01", "0x01").ok   # the old FW is gone
+    # both went into the other slot: the installed FW is untouched and starts
+    assert bench.bus.sdo_read(3, "0x2000", "03").value == f"0x{version_code(FW_VERSION):08X}"
+    assert bench.bus.sdo_write(3, "0x1F51", "01", "0x01").ok
+    assert bench.bus.sdo_read(3, "0x100A", "00").value == FW_VERSION
 
 
 def test_the_step_fails_where_the_node_answers_otherwise(bench):
@@ -209,12 +215,13 @@ def test_the_system_tests_pass_on_the_demo_bus_except_the_one_that_needs_pieces(
         d["sel"] = d["node"] == 3
     bench._load_testcases(log=False)
     verdicts = {tid: asyncio.run(bench._exec_case(tid))[0]
-                for tid in ("9101", "9102", "9103", "9104", "9105", "9106",
+                for tid in ("9101", "9102", "9103", "9104", "9105", "9106", "9107",
                             "9111", "9112", "9120", "9140", "9142", "9143", "9144")}
-    # 9105 needs a transfer in pieces; 9112 sends 4 bytes to a 16-bit object, and the demo
-    # bus does not check sizes. Everything else the demo simulates.
+    # 9105 and 9107 need a transfer in pieces; 9112 sends 4 bytes to a 16-bit object, and the
+    # demo bus does not check sizes. Everything else the demo simulates.
     assert verdicts == {"9101": "PASS", "9102": "PASS", "9103": "PASS", "9104": "PASS",
-                        "9105": "ERROR", "9106": "PASS", "9111": "PASS", "9112": "FAIL",
+                        "9105": "ERROR", "9106": "PASS", "9107": "ERROR", "9111": "PASS",
+                        "9112": "FAIL",
                         "9120": "PASS", "9140": "PASS", "9142": "PASS", "9143": "PASS",
                         "9144": "PASS"}
 

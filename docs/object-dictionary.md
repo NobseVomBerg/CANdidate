@@ -51,7 +51,7 @@ Two ODs: `bootloader_app/od/candidate_bl.xdd` and `firmware/od/candidate_fw.xdd`
 | 0x1800 / 0x1A00 | TPDO1 comm / mapping | – | x | no mapping, for modules |
 | 0x1F50:01 | Program data | x | – | DOMAIN, write only |
 | 0x1F51:01 | Program control | x | x | see below |
-| 0x1F56:01 | Program software identification | x | x | `fw_crc` |
+| 0x1F56:01 | Program software identification | x | x | CRC-32 of the FW slot (BL), of its own slot (FW) |
 | 0x1F57:01 | Flash status identification | x | – | see below |
 | 0x2000 | Device info | x | x | see below |
 | 0x2100 | Fault injection | – | x | see below |
@@ -63,9 +63,9 @@ Two ODs: `bootloader_app/od/candidate_bl.xdd` and `firmware/od/candidate_fw.xdd`
 |---|---|---|
 | read | 0 (stopped) | 1 (started) |
 | write 0 (stop) | no effect | erase `otadata`, restart into BL |
-| write 1 (start) | verify image, select `ota_0`, restart; abort if invalid | no effect |
+| write 1 (start) | verify the FW slot, select the other slot (rollback target) and the FW slot, restart; abort if invalid | no effect |
 | write 2 (reset) | restart, selection unchanged | restart |
-| write 3 (clear) | invalidate `ota_0`, erase `otadata`, `fw_state` = none | abort |
+| write 3 (clear) | invalidate both slots, erase `otadata`, both CRCs 0, `fw_state` = none | abort |
 
 ### 0x1F57 Flash status identification (u32)
 

@@ -21,7 +21,8 @@ void bl_control_on_1ms(CO_t *co);
 
 /* For bl_download: 0x1F57 */
 void bl_control_set_flash_status(uint32_t status);
-/* A download has started: no valid FW any more (fw_state none, CRC 0, 0x1F56 = 0, 0x2000:03 = 0) */
+/* 0x1F51 = 3 cleared both slots: no valid FW any more (fw_state none, both CRCs 0, 0x1F56 = 0, 0x2000:03 = 0) */
 void bl_control_fw_discarded(void);
-/* A download has ended with a valid image: fw_state valid, CRC stored, 0x1F56 = crc, 0x2000:03, 0x1F57 = 0 */
-void bl_control_fw_stored(uint32_t crc);
+/* A download into slot has ended with a valid image: it becomes the FW slot; fw_state valid, CRC stored,
+ * 0x1F56 = crc, 0x2000:03, 0x1F57 = 0 */
+void bl_control_fw_stored(uint8_t slot, uint32_t crc);

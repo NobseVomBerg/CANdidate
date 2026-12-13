@@ -70,8 +70,8 @@ uint8_t st_flood_seen(uint32_t seq); /* how often this sequence number arrived *
 bool st_near(int measured, int expected); /* within 20 % */
 
 /* SDO download to the node (the self test as client). The data are read from flash. */
-#define ST_SOURCE_FW_COPY 0x2A0000 /* written by tools/flash_all.py --selftest: copy of the FW image */
-#define ST_SOURCE_AREA 0x100000
+#define ST_SOURCE_FW_COPY 0x3A0000 /* written by tools/flash_all.py --selftest: copy of the FW image */
+#define ST_SOURCE_AREA 0x60000
 
 typedef struct {
     uint32_t address; /* raw flash address of the image */

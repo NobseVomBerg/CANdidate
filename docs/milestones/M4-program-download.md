@@ -16,7 +16,7 @@ whole update over a real bus.
 | `bootloader_app/main/bl_control.c` | flash status and FW state follow the download; 0x1F51 = 2 |
 | `bootloader_app/version.txt` | 0.2.0 |
 | `tools/update.py`, `tools/requirements.txt` | reference update with python-canopen (written here, run when a bus exists) |
-| `tools/flash_all.py` | `--selftest` also writes a copy of the FW image to 0x2A0000 as the source for the download test |
+| `tools/flash_all.py` | `--selftest` also writes a copy of the FW image to 0x3A0000 as the source for the download test |
 | `bootloader_app/main/selftest_steps.c`, `firmware/main/selftest_steps.c` | download stages |
 
 ## Design
@@ -55,13 +55,15 @@ whole update over a real bus.
    the BL.
 2. Check 0x1018:02 = BL. Block download of the file to 0x1F50:01.
 3. Read 0x1F57 (must be 0) and 0x1F56 (must equal the CRC-32 of the file).
-4. Write 0x1F51 = 1, wait for the boot-up, check 0x1018:02 = FW, print 0x100A.
+4. Write 0x1F51 = 1, wait for the boot-up, check 0x1018:02 = FW and 0x1F56 = the
+   CRC-32 of the file (another CRC: the new FW was rolled back and the previous
+   one runs), print 0x100A.
 
 Exit code 0 only if every step succeeded. `--no-start` stops after step 3.
 
 ## Self test (loopback; the test plays the SDO client)
 
-After the M3 stages the BL has no FW. Sources: the FW copy at 0x2A0000 and the
+After the M3 stages the BL has no FW. Sources: the FW copy at 0x3A0000 and the
 BL's own image in `factory`.
 
 1. Segmented download of the BL image → refused at the header check, 0x1F57 =
@@ -75,8 +77,12 @@ BL's own image in `factory`.
    transfer time are logged.
    Step 43 repeats it with a segmented transfer, the way CANopen Bench sends a
    download; for both the time to the answer of the last request is logged.
-5. 0x1F51 = 2 → BL again, FW still valid. 0x1F51 = 1 → FW runs, its 0x1F56
-   equals the CRC. `SELFTEST PASS` in the FW; the board keeps a working FW.
+   With two FW slots ([M9](M9-wifi-ota.md)) step 30 writes `ota_1` and step 43
+   `ota_0`: each goes into the slot that is not the FW slot.
+5. 0x1F51 = 2 → BL again, FW still valid. A segmented download aborted after
+   20 kB leaves it (step 47, M9): 0x1F57 = 0x02, 0x1F51 = 1 → FW runs from the
+   FW slot, its 0x1F56 equals the CRC. `SELFTEST PASS` in the FW; the board
+   keeps a working FW.
 
 ## Acceptance
 
@@ -125,7 +131,7 @@ demands a clear before the download; this BL accepts both.
 - The CRC-32 is computed over the transferred bytes, before the transform
   stage.
 - 0x1F51 = 2 is also new in the FW, so the FW version is 0.3.0.
-- `flash_all.py --selftest` also writes the FW image to 0x2A0000 as the
+- `flash_all.py --selftest` also writes the FW image to 0x3A0000 as the
   download source.
 - `tools/update.py` passes the host tests against a simulated node
   (`tests/test_update.py`); they found that a missing boot-up ended in a

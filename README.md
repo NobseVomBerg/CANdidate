@@ -81,7 +81,7 @@ cd CANdidate
 
    `--interface` takes any python-can interface (`pcan`, `socketcan`, …). A
    program that holds the adapter, such as CANopen Bench, must release it
-   first. The steps of an update: [architecture.md](docs/architecture.md) §6.
+   first. The steps of an update: [boot-update.md](docs/boot-update.md).
 
 To test the node with CANopen Bench, set up the plugin as in
 [bench/README.md](bench/README.md).

@@ -11,7 +11,7 @@ a task needs; `docs/architecture.md` first.
 - `components/candidate_common/` — board profile, persistence (NVS), versions
 - `components/mod_<name>/` — optional modules (sensor, display, WiFi …), FW only (from M7)
 - `bootloader_app/` — BL app (`factory`): `main/`, `od/`
-- `firmware/` — FW app (`ota_0`): `main/`, `od/`
+- `firmware/` — FW app (`ota_0` / `ota_1`): `main/`, `od/`
 - `boards/` — one `<name>.defaults` per board
 - `setups/` — one `<name>.defaults` per setup: the modules a build contains (from M7)
 - `partitions.csv` — shared flash layout

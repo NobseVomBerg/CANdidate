@@ -18,6 +18,7 @@
 #include "version.h"
 
 #define CONFIRM_TIMEOUT_MS 10000
+#define EM_BIT_ROLLED_BACK 0x41 /* manufacturer range of the error status bits; app_fault.c uses 0x40 */
 
 static const char *TAG = "main";
 
@@ -25,10 +26,18 @@ static const char *TAG = "main";
 bool selftest_skip_confirm(void); /* firmware/main/selftest_steps.c: step 41 needs an unconfirmed image */
 #endif
 
-/* The CANopen stack runs: the image proves itself, otherwise the IDF bootloader rolls it back at the next reset */
+/* The CANopen stack runs: the image proves itself, otherwise the IDF bootloader rolls it back at the next reset.
+ * A FW that runs from the other slot than the FW slot takes it over; if the image there was rolled back, it says so
+ * once (EMCY 0x6200, cleared at once, info = the CRC of that image). */
 static void on_running(CO_t *co)
 {
-    (void)co;
+    uint32_t rolled_back_crc = 0;
+    if (fwstate_claim_slot(&rolled_back_crc)) {
+        ESP_LOGW(TAG, "the new FW (CRC-32 0x%08lx) was rolled back: this FW runs again",
+                 (unsigned long)rolled_back_crc);
+        CO_errorReport(co->em, EM_BIT_ROLLED_BACK, CO_EMC_SOFTWARE_USER, rolled_back_crc);
+        CO_errorReset(co->em, EM_BIT_ROLLED_BACK, rolled_back_crc);
+    }
 #if CONFIG_CANDIDATE_CAN_SELF_TEST
     if (selftest_skip_confirm()) {
         ESP_LOGW(TAG, "self test: image not confirmed");

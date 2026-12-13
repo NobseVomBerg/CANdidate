@@ -3,6 +3,7 @@ name: "Same version again"
 desc: "The same image is downloaded twice in a row; the firmware runs afterwards."
 dut: selected
 steps:
+  # the two downloads go into the two FW slots, one after the other
   - swdl: {file: candidate_fw.bin}
   - swdl: {file: candidate_fw.bin}
   - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}

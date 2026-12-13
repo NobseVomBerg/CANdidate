@@ -18,8 +18,8 @@ PRODUCT_FW = 0x43440001
 PRODUCT_BL = 0x43440002
 # Versions of a fresh node (the current release). 0x100A, 0x1018:03 and 0x2000:03 then follow fw_version and
 # bl_version; a stored image sets fw_version to its own version, as on the board.
-VERSION_FW = "0.5.0"
-VERSION_BL = "0.4.0"
+VERSION_FW = "0.6.0"
+VERSION_BL = "0.5.0"
 SWITCH_DELAY_S = 0.1  # 100 ms between the answer to 0x1F51 and the boot-up
 BLKSIZE = 127
 
@@ -71,26 +71,28 @@ class FakeNode:
         self.fw_version = fw_version  # of the installed FW; a stored image replaces it with its own version
         self.bl_version = bl_version
         self.serial = serial
-        self.rollback = rollback  # a started FW does not come up: the BL is back after SWITCH_DELAY_S
+        self.rollback = rollback  # a started FW does not confirm itself: the previous FW (or the BL) is back after SWITCH_DELAY_S
         # recorded for the tests
         self.received = b""  # bytes of the last good block download
         self.writes_1f51 = []  # every value written to 0x1F51:01
         self.states = [state]  # states over time, e.g. ["fw", "bl", "fw"]
         self.bootups = 0
         self.sdo_requests = 0  # frames the client sent to the node's SDO server
-        # program state of the BL
+        # program state of the BL: two FW slots. valid/crc/fw_version describe the FW slot (the FW the BL starts); prev
+        # is None or (crc, version) of a valid other slot, the rollback target.
         self.valid = state == "fw"  # a running FW is an installed one
         self.crc = 0
+        self.prev = None  # flash_all.py erases the first sector: a fresh node has no valid other slot
         self.flash_status = 0x00 if self.valid else 0x02
         self.error = None  # exception in the thread, if any
         self._bus = None
         self._thread = None
         self._stop = threading.Event()
-        self._switch = None  # (time, new state, send boot-up, FW rolled back)
+        self._switch = None  # (time, new state, send boot-up, rollback)
         self._block = None  # running block download
         self._seg = None  # running segmented download
         self._finish = None  # last handover accepted, waiting for end_delay_s: {at, data, reply}
-        self._started = False  # the BL has accepted the header: the old FW is discarded, 0x1F57 was set to busy
+        self._started = False  # the BL has accepted the header: the download goes into the other slot, 0x1F57 was set to busy
 
     # --- lifecycle -------------------------------------------------------------------------------------------------
     def start(self):
@@ -176,7 +178,18 @@ class FakeNode:
                 if self._switch is not None and time.monotonic() >= self._switch[0]:
                     _, new_state, bootup, rolled_back = self._switch
                     self._switch = None
-                    if rolled_back:  # the IDF bootloader found the new FW not confirmed and went back to the BL
+                    if rolled_back and self.prev is not None:
+                        # the IDF bootloader found the new FW not confirmed: the previous FW runs again, the
+                        # rolled-back image becomes the other slot
+                        bad_crc = self.crc
+                        (self.crc, self.fw_version), self.prev = self.prev, (self.crc, self.fw_version)
+                        self.valid = True
+                        self._set_state("fw", bootup)
+                        # the FW reports and resets back to back before the stack sends either: register byte 0x00 in both
+                        self._send(0x80 + self.node_id, struct.pack("<HBBI", 0x6200, 0x00, 0x41, bad_crc))
+                        self._send(0x80 + self.node_id, struct.pack("<HBBI", 0x0000, 0x00, 0x41, bad_crc))
+                        continue
+                    if rolled_back:  # no previous FW: back in the BL, the FW slot is invalid
                         self.valid = False
                         self.flash_status = 0x02
                     self._set_state(new_state, bootup)
@@ -292,7 +305,8 @@ class FakeNode:
 
     # --- flash status and stream handling, shared by the segmented and the block server -----------------------------
     # Follows bootloader_app/main/bl_download.c: the BL touches nothing before it has accepted the image header; then
-    # the old FW is discarded (valid = False, crc = 0) and 0x1F57 = 0x01 (busy). The SDO server checks the announced
+    # the download goes into the other slot (what it held is gone, prev = None), the FW slot stays valid, and
+    # 0x1F57 = 0x01 (busy). The SDO server checks the announced
     # size and the block CRC before the last chunk is handed to the BL (validateAndWriteToOD in CO_SDOserver.c).
     def _end_stream(self):
         """The stream ends without the BL seeing its last chunk (abort, timeout, error, new initiate)."""
@@ -305,15 +319,14 @@ class FakeNode:
 
     def _judge(self, index, sub, data):
         """The first handover to the BL, with the bytes it gets. False: the header is refused (abort sent, the installed
-        FW is untouched)."""
+        FW slot is untouched)."""
         if self.refuse_image or not header_ok(data):
             self.flash_status = 0x06
             self._abort(index, sub, ABORT_GENERAL)
             self._seg = None
             self._block = None
             return False
-        self.valid = False
-        self.crc = 0
+        self.prev = None
         self.flash_status = 0x01
         self._started = True
         return True
@@ -332,6 +345,8 @@ class FakeNode:
 
     def _store(self, data):
         self.received = data
+        if self.valid:  # the previous FW slot becomes the other slot, the rollback target
+            self.prev = (self.crc, self.fw_version)
         self.valid = True
         version = bytes(data[48:80]).split(b"\0", 1)[0].decode("ascii", "replace")  # app descriptor: version
         if len(version.split(".")) == 3 and all(p.isdigit() for p in version.split(".")):

@@ -24,6 +24,7 @@ static struct {
     size_t head_len;
     uint32_t crc;
     uint32_t total;
+    uint8_t slot; /* the slot being written: the one that is not the FW slot */
 } s_dl;
 
 static OD_extension_t s_extension;
@@ -86,22 +87,25 @@ static ODR_t fail(uint32_t status, ODR_t odr)
     return odr;
 }
 
+/* The image goes into the slot that is not the FW slot: the current FW stays valid and can still be started if the
+ * download does not end well. */
 static ODR_t begin_image(void)
 {
-    const esp_partition_t *fw =
-        esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, NULL);
+    const esp_partition_t *fw = fwstate_download_partition();
 
     if (fw == NULL || esp_ota_begin(fw, OTA_WITH_SEQUENTIAL_WRITES, &s_dl.ota) != ESP_OK) {
         ESP_LOGE(TAG, "esp_ota_begin failed");
         return fail(BL_FLASH_WRITE_ERROR, ODR_HW);
     }
     s_dl.ota_open = true;
+    s_dl.slot = fw->subtype == ESP_PARTITION_SUBTYPE_APP_OTA_1 ? 1 : 0;
+    /* a reset during the download ends in the BL, which can still start the current FW */
     if (fwstate_select_bl() != ESP_OK) {
         ESP_LOGE(TAG, "cannot erase otadata");
         return fail(BL_FLASH_WRITE_ERROR, ODR_HW);
     }
-    bl_control_fw_discarded();
     bl_control_set_flash_status(BL_FLASH_BUSY);
+    ESP_LOGI(TAG, "download into ota_%u", (unsigned)s_dl.slot);
     return ODR_OK;
 }
 
@@ -131,8 +135,9 @@ static ODR_t end_image(void)
         return fail(BL_FLASH_FORMAT_ERROR, ODR_DATA_TRANSF);
     }
     s_dl.active = false;
-    bl_control_fw_stored(s_dl.crc);
-    ESP_LOGI(TAG, "image stored: %lu bytes, CRC-32 0x%08lx", (unsigned long)s_dl.total, (unsigned long)s_dl.crc);
+    bl_control_fw_stored(s_dl.slot, s_dl.crc);
+    ESP_LOGI(TAG, "image stored in ota_%u: %lu bytes, CRC-32 0x%08lx", (unsigned)s_dl.slot,
+             (unsigned long)s_dl.total, (unsigned long)s_dl.crc);
     return ODR_OK;
 }
 

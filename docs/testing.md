@@ -26,7 +26,7 @@
 | LED by SDO and RPDO, across a restart, by eye | TC9120–9123 | M2 | 9120 also in demo mode; 9123 needs an operator |
 | LSS: node-ID with store, unconfigured node and fastscan, bit timing | TC9130–9132 | M2 | bus, CANdidate alone on it |
 | FW ↔ BL, program control, clear, recovery pin, BL LED | TC9140–9146 | M3 | 9140, 9142–9144 also in demo mode; 9145, 9146 need an operator |
-| Program download: good and bad images, stop | TC9101–9106 | M4, M5 | demo mode except 9105 |
+| Program download: good and bad images, stop | TC9101–9107 | M4, M5, M9 | demo mode except 9105 and 9107 |
 | Store / restore | TC9150–9152 | M6 | bus, only at node-ID 0x10 and 500 kbit/s |
 | Fault injection | TC9160–9164 | M6 | bus |
 
@@ -76,14 +76,16 @@ milestone files; the log ends with `SELFTEST PASS` or `SELFTEST FAIL`.
 
 ```
 python tools/flash_all.py --port <p> --selftest --erase
-python tools/serial_log.py <p> 330
+python tools/serial_log.py <p> 400
 python tools/flash_all.py --port <p>      # afterwards: back to the normal builds
 ```
 
-The run covers both apps and four image transfers (43 steps, about 5
-minutes). `--selftest` also writes a copy of the FW image to 0x2A0000 as the
-source of the download test. At the end the board runs the FW it downloaded
-to itself.
+The run covers both apps, both FW slots and six image transfers (47 steps,
+under 400 s). `--selftest` also writes a copy of the FW image to 0x3A0000 as
+the source of the download test; `flash_all.py` leaves `ota_1` without a
+valid image, which steps 41 and 42 need. A run that ended with `SELFTEST
+PASS` leaves it so too; after an interrupted run, flash again. At the end the
+board runs the FW it downloaded to itself, from `ota_0`.
 
 ## Bench details
 

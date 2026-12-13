@@ -29,44 +29,66 @@ ota_1     app   ota_1    0x210000  0x180000   # FW, 1.5 MB
 fctry     data  nvs      0x390000  0x6000     # factory data, moved
 ```
 
-- The self-test copy of the FW image moves behind `fctry`: 0x3A0000, area
-  0x60000 (the self-test FW image has 270224 bytes; that build has no
+- The self-test copy of the FW image lives behind `fctry`: 0x3A0000, area
+  0x60000 (the self-test FW image has 272848 bytes; that build has no
   modules).
 - Every node needs one flash over USB with the new table. nvs, otadata,
   `factory` and `ota_0` keep their offsets, so node-ID, bitrate and saved
   parameters stay; the factory data is written again (`--fctry`).
-- NVS namespace `upd` gets `fw_slot`, the slot of the FW the BL starts; CRC
-  and state are kept per slot. The BL starts `fw_slot`, or the other slot if
-  `fw_slot` holds no valid image.
+- NVS namespace `upd` gets `fw_slot`, the slot of the FW the BL starts, and a
+  CRC per slot (`fw_crc`, `fw_crc1`); `fw_state` stays one value, for the FW
+  slot. The BL starts `fw_slot`, or the other slot if `fw_slot` holds no
+  valid image.
 - The BL downloads into the slot that is not `fw_slot`; the current FW stays
-  untouched until the new image has passed `esp_ota_end`. Then the BL selects
-  the old slot and after it the new one, so the IDF bootloader keeps the old
-  FW to roll back to, and sets `fw_slot` to the new slot. Rollback (M6 block
-  D) thus ends in the previous FW, in the BL only when there is none.
+  untouched until the new image has passed `esp_ota_end`, then `fw_slot`
+  moves to the new slot. At the start (0x1F51 = 1) the BL selects the other
+  slot first, if it holds a valid image, and then `fw_slot`, so the IDF
+  bootloader keeps the old FW to roll back to. Rollback (M6 block D) thus
+  ends in the previous FW, in the BL only when there is none.
 - A FW whose CANopen stack runs sets `fw_slot` to its own slot if it differs
-  (after a rollback or a flash over USB) and reports a rollback with EMCY
-  0x6200, as the BL reports a rejected image.
-- 0x1F51, 0x1F56 and 0x1F57 keep their meaning for the FW in `fw_slot`. After
-  an aborted download the old FW can be started again (0x1F51 = 1); today the
-  node stays in the BL.
+  (after a rollback or a flash over USB). After a rollback it reports it once:
+  EMCY 0x6200, error bit 0x41, info = the CRC of the rolled-back image, reset
+  at once (unlike the BL's report of a rejected image, which stays active).
+- 0x1F51, 0x1F56 and 0x1F57 keep their meaning for the FW in `fw_slot`; a
+  running FW serves the CRC of its own slot in 0x1F56. After an aborted or
+  refused download the old FW can be started again (0x1F51 = 1); with one
+  slot the node stayed in the BL.
 - `flash_all.py` writes the FW into `ota_0` and erases the first sector of
   `ota_1`.
-- To change: `partitions.csv`, the constants in `flash_all.py` and
-  `co_selftest.h`, `tests/test_repo.py`, `fwstate.c`, `bl_control.c`; the docs
-  architecture §2, §3, §6, §7, persistence.md and testing.md. Bench session:
-  `MAX_SIZE` in `cob_candidate/image.py` (0x180000), the download cases
-  TC9101 to TC9106 against the rules above. BL and FW minor version up.
+- As built: `partitions.csv`, `flash_all.py`, `fwstate.c`, `persist.c`,
+  `bl_control.c`, `bl_download.c`, the FW's `main.c` and `app_update.c`, the
+  self test and `tests/fake_node.py`; BL 0.5.0, FW 0.6.0. Plugin 0.4.0 (Bench
+  session): image limit 0x180000, the download sequence compares 0x1F56 of
+  the started FW with the file, TC9104 starts the old FW, new TC9107.
+
+Self test of part 1, in the order of the run:
+
+| Step | Checks |
+|---|---|
+| 41, 42 | rollback without a previous FW: the other slot is empty, the BL runs and refuses the start; the image itself stays intact |
+| 44 | download into the other slot while a FW exists; the old slot keeps its image and CRC |
+| 45 | the new FW runs pending from `fw_slot`; the old slot is the rollback target |
+| 46 | after its restart the previous FW runs, takes `fw_slot` back and sends EMCY 0x6200 (bit 0x41, info = CRC) and its reset; the new slot is "aborted" |
+| 22, 24 | a rejected `ota_0` while `ota_1` holds a valid image; clear empties both slots and CRCs |
+| 27, 29, 30, 43 | downloads go into the slot that is not the FW slot; an abort or a refused image leaves the FW slot |
+| 47, 33 | a download aborted after 20 kB leaves the FW; 0x1F51 = 1 starts it from `fw_slot` |
 
 Acceptance of part 1:
 
-- [ ] Update over CAN (`update.py`, Bench) from FW and from BL, twice in a
-      row: the slot alternates, 0x1F56 shows the new CRC.
-- [ ] A new FW that does not confirm itself: the previous FW runs again,
-      reports it and stays the FW the BL starts.
-- [ ] A download stopped in the middle leaves the old FW; 0x1F51 = 1 starts
-      it.
-- [ ] Recovery pin → BL with the NVS kept; the BL starts the FW of `fw_slot`.
-- [ ] The self test passes with the new offsets.
+- [x] Update over CAN (`update.py`, Bench) from FW and from BL, twice in a
+      row: the slot alternates, 0x1F56 shows the new CRC. `update.py` on a
+      real bus (2026-12-13): from the FW into ota_1, then ota_0, from the BL
+      into ota_1. Bench 1.0.206 with plugin 0.4.0 (2026-12-14): TC9101 to
+      TC9107 pass in one report, about 46 s per download.
+- [x] A new FW that does not confirm itself: the previous FW runs again,
+      reports it and stays the FW the BL starts (self test steps 45, 46 and
+      22, 2026-12-13).
+- [x] A download stopped in the middle leaves the old FW; 0x1F51 = 1 starts
+      it (self test step 47; TC9107 on a real bus, 2026-12-14).
+- [x] Recovery pin → BL with the NVS kept; the BL starts the FW of `fw_slot`
+      (2026-12-14: FW slot ota_1 kept, 0x1F57 = 0, 0x1F56 = its CRC; the start
+      selected ota_0 as rollback target and ran the FW from ota_1).
+- [x] The self test passes with the new offsets: all 47 steps (2026-12-13).
 
 ## Part 2 – WiFi module (`mod_wifi`, mask bit 3)
 

@@ -125,14 +125,29 @@ def test_wrong_crc(run_update):
     assert node.state == "bl"
 
 
-def test_rollback(run_update, monkeypatch):
-    """The FW does not come up and the IDF bootloader rolls it back: the BL answers again, without a valid FW."""
+def test_rollback_to_the_previous_fw(run_update, monkeypatch):
+    """The new FW does not confirm itself and the IDF bootloader runs the previous one again: update.py compares 0x1F56
+    of the started FW with the file's CRC, finds the old one and fails, saying so. (Target behaviour: it needs the
+    plugin's download sequence change of the Bench session.)"""
     monkeypatch.setattr(update, "BOOTUP_TIMEOUT_S", 1.0)
     image = make_image(3001)
     code, node, out = run_update(image, state="fw", rollback=True)
     assert code == 1, out
-    assert "boot-up" in out
+    assert "previous" in out and "runs again" in out
     assert node.writes_1f51 == [0, 1]
+    assert node.received == image
+    assert node.state == "fw"
+    assert node.valid and node.crc == 0  # the old FW with its CRC
+    assert node.prev is not None and node.prev[0] == zlib.crc32(image)  # the rolled-back image is the other slot
+
+
+def test_rollback_without_a_previous_fw(run_update, monkeypatch):
+    """No previous FW to go back to: the BL answers again, without a valid FW."""
+    monkeypatch.setattr(update, "BOOTUP_TIMEOUT_S", 1.0)
+    image = make_image(3001)
+    code, node, out = run_update(image, state="bl", rollback=True)
+    assert code == 1, out
+    assert node.writes_1f51 == [1]
     assert node.received == image
     assert node.state == "bl"
     assert node.flash_status == 0x02

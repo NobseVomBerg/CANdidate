@@ -1,6 +1,7 @@
 /*
  * FW part of the self test (self-test build only). The framework is components/co_port_esp32/co_selftest.c; the stages
- * and steps are listed in docs/milestones/M1-port-design.md (steps 1 to 15) and M3-bootloader-app.md (steps 16 to 25).
+ * and steps are listed in docs/milestones/M1-port-design.md (steps 1 to 15), M3-bootloader-app.md (steps 16 to 25),
+ * M4-program-download.md (33), M6-template.md (34 to 41) and M9-wifi-ota.md part 1 (45, 46: two FW slots).
  *
  * Stages in the FW:
  *   0  node-ID 0x10, 500 kbit/s: bus steps (M1 and M2), ends with the LED state 1 stored and node-ID 0x11 / 250 kbit/s
@@ -12,7 +13,12 @@
  *  12  the FW that the BL received by SDO (M4, step 33), then M6 steps 34 to 38 (fault injection, save)
  *  13  step 39: saved parameters are back, "load" (restore defaults)
  *  14  step 40: defaults restored; end of the run
- *  15  step 41: FW started by the BL with the confirmation skipped (M6 block D): image pending; restart
+ *  15  step 41: FW started by the BL with the confirmation skipped (M6 block D), no valid image in the other slot:
+ *      image pending; it restarts by itself and the IDF bootloader starts the BL (stage 16)
+ *  17  step 45: the FW of step 44 in ota_1, started with the confirmation skipped; the FW in ota_0 is the rollback
+ *      target; it restarts by itself
+ *  18  step 46: the IDF bootloader rolled back to the FW in ota_0, which took the FW slot back and reported it;
+ *      0x1F51 = 0 leads to the BL (stage 19)
  */
 
 #include "sdkconfig.h"
@@ -43,7 +49,8 @@
 
 static const char *TAG = "selftest_fw";
 
-#define STAGE_PENDING 15
+#define STAGE_PENDING 15      /* step 41: no valid image in the other slot, the rollback ends in the BL */
+#define STAGE_PENDING_PREV 17 /* step 45: the previous FW in the other slot is the rollback target */
 
 /* Called from main.c before the self-test task has run: the stage comes from NVS. Only after a software restart (the
  * start by the BL), so that a stage left over by a hard reset cannot keep the FW unconfirmed. */
@@ -52,7 +59,7 @@ bool selftest_skip_confirm(void)
     uint32_t stage = 0, failed = 0;
 
     persist_get_selftest(&stage, &failed);
-    return stage == STAGE_PENDING && esp_reset_reason() == ESP_RST_SW;
+    return (stage == STAGE_PENDING || stage == STAGE_PENDING_PREV) && esp_reset_reason() == ESP_RST_SW;
 }
 
 static volatile bool s_writer_run;
@@ -356,7 +363,7 @@ static void step_program_control(void)
     bool ok = st_sdo_read_u32(0x1F51, 1, &control) == 0 && control == 1;
     ok = ok && st_sdo_read_u32(0x2000, 2, &bl_version) == 0 && bl_version != 0 && bl_version == fwstate_bl_version();
     ok = ok && st_sdo_read_u32(0x2000, 4, &running) == 0 && running == 1;
-    ok = ok && st_sdo_read_u32(0x1F56, 1, &crc) == 0 && crc == persist_get_fw_crc();
+    ok = ok && st_sdo_read_u32(0x1F56, 1, &crc) == 0 && crc == persist_get_fw_crc((uint8_t)fwstate_running_slot());
     bool clear_refused = st_sdo_write_u8(0x1F51, 1, 3) == 0x08000022;
     bool bad_refused = st_sdo_write_u8(0x1F51, 1, 7) == 0x06090030;
     bool not_in_fw = st_sdo_read_u32(0x1F57, 1, &v) == 0x06020000; /* 0x1F57 exists in the BL only */
@@ -390,18 +397,113 @@ static void step_fw_started_by_bl(void)
               (unsigned long)control, (unsigned long)running, confirmed, (int)state);
 }
 
-/* 41 (stage 15): the FW started by the BL with the confirmation switched off: the image is pending */
+/* 41 (stage 15): the FW started by the BL with the confirmation switched off: the image is pending, and the other slot
+ * holds no valid image, so the rollback ends in the BL (step 42) */
 static void step_fw_pending(void)
 {
     uint32_t running = 0;
     bool boot = st_wait_bootup(st_node_id(), 3000);
     bool pending = fwstate_fw_pending();
+    int slot = fwstate_running_slot();
+    bool alone = slot >= 0 && (uint8_t)slot == fwstate_fw_slot() && fwstate_verify_slot(slot == 0 ? 1 : 0) != ESP_OK;
     bool ok = boot && !fwstate_running_is_bl() && st_sdo_read_u32(0x2000, 4, &running) == 0 && running == 1;
-    st_report(41, "fw pending, not confirmed", ok && pending, "boot=%d running=%lu pending=%d", boot,
-              (unsigned long)running, pending);
+    st_report(41, "fw pending, not confirmed", ok && pending && alone,
+              "boot=%d running=%lu pending=%d ota_%d is the FW slot, other slot not valid=%d", boot,
+              (unsigned long)running, pending, slot, alone);
 }
 
-/* 33 (stage 12): the FW that the BL received by SDO runs; its 0x1F56 is the CRC-32 of the image */
+/* 45 (stage 17): the FW downloaded into the other slot (step 44), started by the BL with the confirmation switched off:
+ * it runs from the FW slot, is pending and serves the CRC of its own slot in 0x1F56; the previous FW in the other slot
+ * is the rollback target (image valid, otadata state new) */
+static void step_new_fw_pending(void)
+{
+    st_source_t src;
+    uint32_t running = 0, crc = 99;
+    esp_ota_img_states_t prev_state = ESP_OTA_IMG_UNDEFINED;
+    bool boot = st_wait_bootup(st_node_id(), 3000);
+    bool source = st_source_from_flash(ST_SOURCE_FW_COPY, ST_SOURCE_AREA, &src);
+    uint32_t want_crc = source ? st_source_crc32(&src) : 0;
+    int slot = fwstate_running_slot();
+    uint8_t prev = slot == 0 ? 1 : 0;
+    bool pending = fwstate_fw_pending();
+    bool target = esp_ota_get_state_partition(fwstate_slot_partition(prev), &prev_state) == ESP_OK
+                  && prev_state == ESP_OTA_IMG_NEW && fwstate_verify_slot(prev) == ESP_OK;
+    bool ok = boot && slot >= 0 && (uint8_t)slot == fwstate_fw_slot() && st_sdo_read_u32(0x2000, 4, &running) == 0
+              && running == 1 && st_sdo_read_u32(0x1F56, 1, &crc) == 0 && crc == want_crc && want_crc != 0
+              && persist_get_fw_crc((uint8_t)slot) == want_crc;
+    st_report(45, "new fw pending, previous fw kept", ok && pending && target,
+              "boot=%d ota_%d fw_slot=ota_%u running=%lu pending=%d 0x1F56=0x%08lx (want 0x%08lx) ota_%u state %d, "
+              "rollback target=%d",
+              boot, slot, fwstate_fw_slot(), (unsigned long)running, pending, (unsigned long)crc,
+              (unsigned long)want_crc, prev, (int)prev_state, target);
+}
+
+/* Collects the boot-up and the two emergencies of the rollback report: the report (error code not 0) and its reset
+ * (error code 0), which follows it. The boot-up can come before or after them. */
+static void wait_rollback_frames(bool *got_boot, st_frame_t *report, st_frame_t *reset)
+{
+    st_frame_t f;
+
+    *got_boot = false;
+    memset(report, 0, sizeof(*report));
+    memset(reset, 0, sizeof(*reset));
+    for (int i = 0; i < 10 && !(*got_boot && reset->dlc == 8); i++) {
+        if (!st_next_frame(3000, &f)) {
+            break;
+        }
+        bool emcy = f.id == 0x80 + st_node_id() && f.dlc == 8;
+        if (f.id == 0x700 + st_node_id() && f.dlc >= 1 && f.data[0] == 0) {
+            *got_boot = true;
+        } else if (emcy && report->dlc == 0 && (f.data[0] != 0 || f.data[1] != 0)) {
+            *report = f;
+        } else if (emcy && report->dlc == 8 && reset->dlc == 0 && f.data[0] == 0 && f.data[1] == 0) {
+            *reset = f;
+        }
+    }
+}
+
+/* 46 (stage 18): the new FW did not confirm itself; the IDF bootloader marked it aborted and started the previous FW.
+ * That FW confirmed itself, made its own slot the FW slot again and reported the rollback once: EMCY 0x6200 with error
+ * bit 0x41 in byte 3 and the CRC of the rolled-back image, reset at once (EMCY 0x0000, 0x1001 bit 7 clear). The error
+ * register byte of both frames is only logged: report and reset are queued before the stack sends either, and it fills
+ * in the register when it sends (0x00 then). 0x1F56 is the CRC of the FW's own slot. */
+static void step_rollback_to_previous(void)
+{
+    bool got_boot;
+    st_frame_t rep, rst;
+    st_source_t src;
+    uint32_t running = 0, crc = 99, reg = 0xFF;
+    esp_ota_img_states_t rolled_state = ESP_OTA_IMG_UNDEFINED, own_state = ESP_OTA_IMG_UNDEFINED;
+
+    wait_rollback_frames(&got_boot, &rep, &rst);
+    bool source = st_source_from_flash(ST_SOURCE_FW_COPY, ST_SOURCE_AREA, &src);
+    uint32_t want_crc = source ? st_source_crc32(&src) : 0;
+    unsigned rep_code = rep.data[0] | (rep.data[1] << 8);
+    unsigned rst_code = rst.data[0] | (rst.data[1] << 8);
+    uint32_t rep_info = rep.data[4] | (rep.data[5] << 8) | ((uint32_t)rep.data[6] << 16) | ((uint32_t)rep.data[7] << 24);
+    uint32_t rst_info = rst.data[4] | (rst.data[5] << 8) | ((uint32_t)rst.data[6] << 16) | ((uint32_t)rst.data[7] << 24);
+    bool emcy = rep.dlc == 8 && rep_code == 0x6200 && rep.data[3] == 0x41 && rep_info == want_crc && want_crc != 0
+                && rst.dlc == 8 && rst.data[3] == 0x41 && rst_info == want_crc;
+    int slot = fwstate_running_slot();
+    uint8_t rolled = slot == 0 ? 1 : 0; /* the slot of the image that was rolled back */
+    bool slots = slot >= 0 && (uint8_t)slot == fwstate_fw_slot()
+                 && esp_ota_get_state_partition(fwstate_slot_partition(rolled), &rolled_state) == ESP_OK
+                 && rolled_state == ESP_OTA_IMG_ABORTED && persist_get_fw_crc(rolled) == want_crc;
+    bool confirmed = esp_ota_get_state_partition(esp_ota_get_running_partition(), &own_state) == ESP_OK
+                     && own_state == ESP_OTA_IMG_VALID && !fwstate_fw_pending();
+    bool ok = got_boot && slot >= 0 && st_sdo_read_u32(0x2000, 4, &running) == 0 && running == 1
+              && st_sdo_read_u32(0x1F56, 1, &crc) == 0 && crc == persist_get_fw_crc((uint8_t)slot)
+              && st_sdo_read_u32(0x1001, 0, &reg) == 0 && (reg & 0x80) == 0;
+    st_report(46, "rollback to the previous fw", ok && emcy && slots && confirmed,
+              "boot=%d emcy 0x%04x reg 0x%02x bit 0x%02x info 0x%08lx, then 0x%04x bit 0x%02x info 0x%08lx (want "
+              "0x%08lx); ota_%d fw_slot=ota_%u ota_%u state %d, own state %d; 0x1F56=0x%08lx 0x1001=0x%02lx",
+              got_boot, rep_code, (unsigned)rep.data[2], (unsigned)rep.data[3], (unsigned long)rep_info, rst_code,
+              (unsigned)rst.data[3], (unsigned long)rst_info, (unsigned long)want_crc, slot, fwstate_fw_slot(), rolled,
+              (int)rolled_state, (int)own_state, (unsigned long)crc, (unsigned long)reg);
+}
+
+/* 33 (stage 12): the FW that the BL received by SDO runs, from the FW slot (the download aborted in step 47 did not
+ * touch it); its 0x1F56 is the CRC-32 of the image */
 static void step_fw_after_download(void)
 {
     st_source_t src;
@@ -409,14 +511,16 @@ static void step_fw_after_download(void)
     bool boot = st_wait_bootup(st_node_id(), 3000);
     bool source = st_source_from_flash(ST_SOURCE_FW_COPY, ST_SOURCE_AREA, &src);
     uint32_t want_crc = source ? st_source_crc32(&src) : 0;
+    int slot = fwstate_running_slot();
     bool ok = boot && !fwstate_running_is_bl() && st_sdo_read_u32(0x1F51, 1, &control) == 0 && control == 1
               && st_sdo_read_u32(0x2000, 4, &running) == 0 && running == 1
               && st_sdo_read_u32(0x2000, 3, &fwv) == 0 && fwv == version_running()
               && st_sdo_read_u32(0x1F56, 1, &crc) == 0 && crc == want_crc && want_crc != 0
-              && persist_get_fw_crc() == want_crc;
-    st_report(33, "fw after download", ok, "boot=%d 0x1F51=%lu running=%lu 0x2000:03=0x%08lx 0x1F56=0x%08lx (want 0x%08lx)",
-              boot, (unsigned long)control, (unsigned long)running, (unsigned long)fwv, (unsigned long)crc,
-              (unsigned long)want_crc);
+              && slot >= 0 && (uint8_t)slot == persist_get_fw_slot() && persist_get_fw_crc((uint8_t)slot) == want_crc;
+    st_report(33, "fw after download", ok,
+              "boot=%d 0x1F51=%lu running=%lu ota_%d fw_slot=ota_%u 0x2000:03=0x%08lx 0x1F56=0x%08lx (want 0x%08lx)",
+              boot, (unsigned long)control, (unsigned long)running, slot, persist_get_fw_slot(), (unsigned long)fwv,
+              (unsigned long)crc, (unsigned long)want_crc);
 }
 
 /* 34: emergency by fault injection 0x2100:01 */
@@ -655,6 +759,20 @@ void selftest_app_run(uint32_t stage)
         vTaskDelay(pdMS_TO_TICKS(15000));
         st_report(41, "fw pending, not confirmed", false, "no restart after the confirmation timeout");
         st_finish();
+        break;
+
+    case STAGE_PENDING_PREV:
+        step_new_fw_pending();
+        /* the same; the IDF bootloader then rolls back to the previous FW, which runs stage 18 */
+        st_set_stage(18);
+        vTaskDelay(pdMS_TO_TICKS(15000));
+        st_report(45, "new fw pending, previous fw kept", false, "no restart after the confirmation timeout");
+        st_finish();
+        break;
+
+    case 18:
+        step_rollback_to_previous();
+        stop_to_bl(22, 19);
         break;
 
     default:

@@ -27,7 +27,7 @@ _channels = itertools.count()
 
 @pytest.fixture
 def image():
-    return make_app_image(version="0.6.0", payload=6000)
+    return make_app_image(version="0.7.0", payload=6000)   # not the version fake_node runs
 
 
 @pytest.fixture
@@ -83,7 +83,7 @@ def test_an_update_from_the_fw_over_the_wire(make, image):
     assert verdict == "ok", said
     assert node.states == ["fw", "bl", "fw"] and node.writes_1f51 == [0, 1]
     assert node.crc == fake_node.zlib.crc32(image) and node.flash_status == 0x00
-    assert any("runs 0.6.0 now" in log["msg"] for log in bench.logs)   # the image's version
+    assert any("runs 0.7.0 now" in log["msg"] for log in bench.logs)   # the image's version
 
 
 def test_an_update_from_the_bootloader_writes_no_stop(make):
@@ -114,10 +114,14 @@ def test_a_refused_image_is_reported_with_the_nodes_own_abort(make):
     assert verdict == "ok", said
 
 
-def test_a_download_stopped_halfway_leaves_no_valid_program(make):
+def test_a_download_stopped_halfway_leaves_the_installed_fw(make):
     bench, node = make()
+    crc_before = node.crc
     verdict, said = _step(bench, file="candidate_fw.bin", stop_at="50%", expect_status="0x02")
     assert verdict == "ok", said
+    assert bench.bus.sdo_write(NODE, "0x1F51", "01", "0x01").ok    # it still starts
+    assert _until(lambda: node.state == "fw")
+    assert node.crc == crc_before
     verdict, said = _swdl(bench)                # and a good update right after it
     assert verdict == "ok", said
 
@@ -159,5 +163,14 @@ def test_a_rollback_is_told_at_once(make):
     bench, node = make(rollback=True)
     started = time.monotonic()
     verdict, said = _swdl(bench)
-    assert verdict == "fail" and "rolled back" in said, said
-    assert time.monotonic() - started < 8      # not the 10 s the FW is waited for
+    assert verdict == "fail" and "previous FW runs again" in said and "rolled back" in said, said
+    assert time.monotonic() - started < 8      # not the time the FW is waited for
+
+
+def test_a_rollback_without_a_previous_fw_ends_in_the_bootloader(make):
+    import time
+    bench, node = make(state="bl", rollback=True)    # no valid FW before the download
+    started = time.monotonic()
+    verdict, said = _swdl(bench)
+    assert verdict == "fail" and "the bootloader runs again with 0x1F57 = 0x02" in said, said
+    assert time.monotonic() - started < 8

@@ -75,7 +75,8 @@ the images as `candidate_<app>_<version>_<board>.bin`.
 A FW that starts but never gets its CANopen stack running is replaced by the
 BL at the next reset. It works with one OTA slot: the IDF bootloader marks an
 unconfirmed image as aborted and then has no valid selection, so it starts
-`factory` (checked in `bootloader_utility.c` of IDF v6.1.1).
+`factory` (checked in `bootloader_utility.c` of IDF v6.1.1). With two FW slots
+([M9](M9-wifi-ota.md) part 1) the previous FW takes its place if there is one.
 
 - `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y` in `cmake/common.defaults`.
 - BL: 0x1F51 = 1 selects `ota_0` as before; the IDF marks it "new", the IDF
@@ -116,8 +117,8 @@ unconfirmed image as aborted and then has no valid selection, so it starts
 | 38 store parameters | wrong signature refused; 0x1017 = 400, LED on and stored, "save"; restart |
 | 39 stored parameters | after restart heartbeat 400 ms, 0x1017 = 400; "load"; restart |
 | 40 defaults restored | heartbeat 1000 ms, LED state 0, node-ID 0x10; `SELFTEST PASS` |
-| 41 fw pending, not confirmed | (after step 21) FW started by the BL with the confirmation switched off: image state pending; the FW restarts by itself after 10 s |
-| 42 rollback to bl | the BL runs, image state aborted, emergency 0x6200, 0x1F57 = 0x02, `fw_state` invalid, start refused |
+| 41 fw pending, not confirmed | (after step 21) FW started by the BL with the confirmation switched off: image state pending, and the other FW slot holds no valid image; the FW restarts by itself after 10 s |
+| 42 rollback to bl | no previous FW: the BL runs, image state aborted (the image itself intact), emergency 0x6200, 0x1F57 = 0x02, `fw_state` invalid, start refused. With a previous FW the rollback ends there: steps 44 to 46 in [M9](M9-wifi-ota.md) |
 
 ## Acceptance
 

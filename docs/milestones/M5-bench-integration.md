@@ -27,7 +27,7 @@ CANdidate.
 | Part | Content |
 |---|---|
 | Download strategy | the sequence of `tools/update.py` through `bench.bus` (`sdo_read`, `sdo_write`, `sdo_download`); a boot-up is awaited by polling 0x1018:02 |
-| `describe_firmware` | magic 0xE9 and app descriptor; `None` for an image that is not `candidate_fw` or is larger than 0x200000 |
+| `describe_firmware` | magic 0xE9 and app descriptor; `None` for an image that is not `candidate_fw` or is larger than 0x180000 (one FW slot) |
 | EDS | both files in the package |
 | Panels | FW: LED, device info, program control, store / restore, fault injection. BL: program control, flash status, store / restore, device info |
 | Commands | program control, store and restore as named values in the panels (`symbols/candidate.h`); no flow buttons, they would land in the Bench's addressing box |
@@ -52,9 +52,9 @@ plugin, python-canopen for `tools/update.py`.
 
 ## System test cases
 
-Download: TC9101 to TC9106 (good update from the FW and from the BL, same
+Download: TC9101 to TC9107 (good update from the FW and from the BL, same
 version again, wrong project, cut image, stop in the middle followed by a
-good update). The cases for the other functions, TC9110 to TC9164, are
+good update or by the start of the FW installed before). The cases for the other functions, TC9110 to TC9164, are
 listed in [testing.md](../testing.md).
 
 ## Acceptance
@@ -65,20 +65,20 @@ listed in [testing.md](../testing.md).
 - [ ] `bench/README.md` is enough to set up a fresh Bench.
 
 Before the acceptance run: part 1 of [M9](M9-wifi-ota.md), the second FW slot
-(decided 2026-12-13), so that 1.0.0 has its final flash layout and the run
-covers it.
+(decided 2026-12-13, done 2026-12-14), so that 1.0.0 has its final flash
+layout and the run covers it.
 
 ## As built (so far)
 
-- Plugin `cob-candidate` 0.3.2, needs `canopen-bench>=1.0.206` (identity read
+- Plugin `cob-candidate` 0.4.0, needs `canopen-bench>=1.0.206` (identity read
   again after a boot-up, demo hooks know their devices, the node's own abort
   is reported; a boot-up answers one `wait_for`, `expect_emcy` hears an EMCY
   that is cleared at once, a string object compares as characters; the
   bootloader's object list builds). Modules: `image`, `download` (shared with `tools/update.py`),
   `swdl`, `steps` (`candidate.download` for the negative cases), `demo`,
   `plugin`; two panels with named command values, test cases TC9101 to TC9164.
-- Demo mode of the Bench: TC9101 to TC9104 and TC9106 pass; TC9105 (stop at
-  50 %) needs a bus that transfers in pieces. Against the simulated node on
+- Demo mode of the Bench: TC9101 to TC9104 and TC9106 pass; TC9105 and
+  TC9107 (stop at 50 %) need a bus that transfers in pieces. Against the simulated node on
   the virtual bus: update from FW and BL, slow image check, wrong CRC,
   refused image, stop at 50 % followed by a good update.
 - Self test in loopback (step 43): a segmented download of 270 kB takes

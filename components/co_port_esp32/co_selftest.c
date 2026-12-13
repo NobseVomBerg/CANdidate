@@ -91,7 +91,7 @@ static void tap(uint16_t id, uint8_t dlc, const uint8_t *data)
 
 void st_report(int n, const char *name, bool ok, const char *fmt, ...)
 {
-    char info[160] = "";
+    char info[256] = ""; /* the download and rollback steps print up to about 230 characters */
     va_list ap;
 
     va_start(ap, fmt);

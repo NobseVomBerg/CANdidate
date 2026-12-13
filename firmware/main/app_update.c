@@ -72,7 +72,10 @@ static void action_task(void *arg)
 
 void app_update_init(void)
 {
-    OD_set_u32(OD_ENTRY_H1F56_programSoftwareIdentification, 1, persist_get_fw_crc(), true);
+    /* the CRC of this FW's own slot, also after a rollback */
+    int slot = fwstate_running_slot();
+    OD_set_u32(OD_ENTRY_H1F56_programSoftwareIdentification, 1, slot < 0 ? 0 : persist_get_fw_crc((uint8_t)slot),
+               true);
 
     s_control_extension.object = NULL;
     s_control_extension.read = OD_readOriginal;

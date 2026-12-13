@@ -31,9 +31,13 @@ esp_err_t persist_get_block(const char *key, void *data, size_t len);
 /* Erases the whole namespace cfg (node-ID, bitrate, LED state, OD blocks). Not fctry, not upd. */
 esp_err_t persist_erase_cfg(void);
 
-/* Update state (namespace upd): written by the BL. fw_state: 0 = none, 1 = valid, 2 = invalid (fwstate.h). */
-uint32_t persist_get_fw_crc(void);
-esp_err_t persist_set_fw_crc(uint32_t crc);
+/* Update state (namespace upd). fw_slot: the OTA slot (0 = ota_0, 1 = ota_1) of the FW the BL starts; the BL sets it
+ * after a download, a running FW sets it to its own slot. The CRC-32 per slot is written by the BL. fw_state: 0 = none,
+ * 1 = valid, 2 = invalid (fwstate.h), for the FW slot. */
+uint8_t persist_get_fw_slot(void);
+esp_err_t persist_set_fw_slot(uint8_t slot);
+uint32_t persist_get_fw_crc(uint8_t slot);
+esp_err_t persist_set_fw_crc(uint8_t slot, uint32_t crc);
 uint8_t persist_get_fw_state(void);
 esp_err_t persist_set_fw_state(uint8_t state);
 

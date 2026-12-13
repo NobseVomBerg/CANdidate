@@ -29,7 +29,7 @@ list of the bootloader, whose EDS has a domain object without a default, can be 
 | Object panels | `cob_candidate/panels/` | LED, device info, program, store / restore, fault injection; BL: flash status |
 | Named values | `cob_candidate/symbols/candidate.h`, `plugin.py` `object_fields` | program control stop / start / reset / clear, store "save", restore "load": the panels offer them in a dropdown. No flows: the bench lists flow buttons in its addressing box |
 | System tests | `cob_candidate/testcases/` | TC9101–TC9164, see below |
-| Firmware list | `describe_firmware` | claims `candidate_fw` images up to 2 MB; BL images are not claimed |
+| Firmware list | `describe_firmware` | claims `candidate_fw` images up to 1.5 MB (one FW slot); BL images are not claimed |
 | Download | `swdl.py` | the sequence of `download.py` through the bench's bus |
 | Test step | `steps.py` | `candidate.download`: change the image, stop halfway, expect an abort |
 | Demo | `demo.py` | both apps, the switch, the download and its checks on the demo bus |
@@ -38,7 +38,9 @@ list of the bootloader, whose EDS has a domain object without a default, can be 
 
 `download.py` holds the sequence (docs/milestones/M4-program-download.md): FW to bootloader,
 domain download to 0x1F50:01 with the size announced, 0x1F57 = 0 and 0x1F56 = CRC-32 of the
-file, start, FW answers again. It talks to the node only through a small `Link` (read a
+file, start, FW answers again with that CRC in 0x1F56. A FW answering with another CRC is the
+previous one: the new FW failed the check at boot or did not confirm itself and was rolled
+back. It talks to the node only through a small `Link` (read a
 number, read a text, write one byte, download, sleep) and imports neither the bench nor
 python-canopen, so `tools/update.py` can run the same sequence through python-canopen.
 
@@ -46,7 +48,8 @@ The bench sends the image segmented, never as a block transfer. In the self test
 41.1 s for 270 kB (block: 12.6 s). On a real bus it is slower: with an IXXAT USB-to-CAN V2 at
 500 kbit/s the whole SWDL step of TC9101 (to the bootloader, 257 kB segmented, image check,
 start) took 63.6 s. Stop on the SWDL page ends the transfer; the node waits in its bootloader with 0x1F57 =
-0x02 until the next download.
+0x02. The image went into the other FW slot, so the FW installed before still starts with
+0x1F51 = 1.
 
 ## System tests
 
@@ -57,9 +60,10 @@ The download cases:
 | 9101 | update from the FW | |
 | 9102 | the same version twice | |
 | 9103 | image of another project: abort 0x08000020, 0x1F57 = 0x06, the old FW still starts | |
-| 9104 | image cut short: abort 0x08000020 at the end, then a good update | an image > 100000 bytes |
+| 9104 | image cut short: abort 0x08000020 at the end, the old FW still starts, then a good update | an image > 100000 bytes |
 | 9105 | download stopped halfway: 0x1F57 = 0x02, then a good update | a real bus (ERROR on the demo bus) |
 | 9106 | update started in the bootloader | |
+| 9107 | download stopped halfway: the old FW still starts, 0x1F56 keeps its CRC | a real bus (ERROR on the demo bus) |
 
 All of them leave the node in its FW with a valid program. The cases for the other functions,
 TC9110 to TC9164, and where each one runs (demo bus, real bus, with an operator) are listed in

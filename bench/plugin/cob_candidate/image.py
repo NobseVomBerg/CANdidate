@@ -20,8 +20,9 @@ DESC_OFFSET = 24 + 8
 HEAD_SIZE = DESC_OFFSET + 256
 FW_PROJECT = "candidate_fw"
 BL_PROJECT = "candidate_bl"
-#: the ota_0 partition (partitions.csv); a larger image fails once the write reaches its end
-MAX_SIZE = 0x200000
+#: one FW slot, ota_0 or ota_1 (partitions.csv, both the same size); a larger image fails
+#: once the write reaches the end of the slot
+MAX_SIZE = 0x180000
 
 
 @dataclass(frozen=True)

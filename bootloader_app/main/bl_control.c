@@ -21,8 +21,8 @@ static const char *TAG = "bl_control";
 
 static volatile bool s_start_requested;
 static volatile bool s_reset_requested;
-static bool s_fw_valid;  /* ota_0 passed the image check at start */
-static bool s_rejected;  /* otadata selects ota_0, but the IDF bootloader started this app instead */
+static bool s_fw_valid;  /* the FW slot passed the image check at start, or a download into it ended well */
+static bool s_rejected;  /* otadata selects the FW slot but the IDF bootloader started this app, or it was rolled back */
 static uint32_t s_flash_status;
 static OD_extension_t s_control_extension;
 
@@ -37,16 +37,19 @@ void bl_control_fw_discarded(void)
     s_fw_valid = false;
     s_rejected = false;
     persist_set_fw_state(FW_STATE_NONE);
-    persist_set_fw_crc(0);
+    persist_set_fw_crc(0, 0);
+    persist_set_fw_crc(1, 0);
     OD_set_u32(OD_ENTRY_H1F56_programSoftwareIdentification, 1, 0, true);
     OD_set_u32(OD_ENTRY_H2000_deviceInfo, 3, 0, true);
 }
 
-void bl_control_fw_stored(uint32_t crc)
+void bl_control_fw_stored(uint8_t slot, uint32_t crc)
 {
-    s_fw_valid = true;
-    persist_set_fw_crc(crc);
+    persist_set_fw_crc(slot, crc);
+    persist_set_fw_slot(slot); /* after the CRC: a power cut in between leaves the old FW slot */
     persist_set_fw_state(FW_STATE_VALID);
+    s_fw_valid = true;
+    s_rejected = false;
     OD_set_u32(OD_ENTRY_H1F56_programSoftwareIdentification, 1, crc, true);
     OD_set_u32(OD_ENTRY_H2000_deviceInfo, 3, fwstate_fw_version(), true);
     bl_control_set_flash_status(BL_FLASH_OK);
@@ -129,6 +132,9 @@ void bl_control_init(void)
     bool selected = fwstate_fw_selected();
     bool rolled_back = fwstate_fw_rolled_back();
     s_rejected = selected || rolled_back;
+    if (!s_rejected) {
+        fwstate_pick_fw_slot();
+    }
     s_fw_valid = fwstate_verify_fw() == ESP_OK;
 
     fw_state_t state;
@@ -138,7 +144,8 @@ void bl_control_init(void)
         if (rolled_back) {
             ESP_LOGE(TAG, "the FW was not confirmed and the IDF bootloader rolled it back");
         } else {
-            ESP_LOGE(TAG, "otadata selects ota_0 but the bootloader app runs: the FW was rejected");
+            ESP_LOGE(TAG, "otadata selects ota_%u but the bootloader app runs: the FW was rejected",
+                     (unsigned)fwstate_fw_slot());
         }
     } else if (s_fw_valid) {
         state = FW_STATE_VALID;
@@ -150,10 +157,11 @@ void bl_control_init(void)
     if (persist_get_fw_state() != state) {
         persist_set_fw_state(state);
     }
-    ESP_LOGI(TAG, "FW state %d, 0x1F57 = 0x%02lx", (int)state, (unsigned long)s_flash_status);
+    ESP_LOGI(TAG, "FW slot ota_%u, FW state %d, 0x1F57 = 0x%02lx", (unsigned)fwstate_fw_slot(), (int)state,
+             (unsigned long)s_flash_status);
 
     bl_control_set_flash_status(s_flash_status);
-    OD_set_u32(OD_ENTRY_H1F56_programSoftwareIdentification, 1, persist_get_fw_crc(), true);
+    OD_set_u32(OD_ENTRY_H1F56_programSoftwareIdentification, 1, persist_get_fw_crc(fwstate_fw_slot()), true);
     /* 0x2000:03 is "0 if no valid FW"; a partial or damaged image still has a readable header */
     OD_set_u32(OD_ENTRY_H2000_deviceInfo, 3, s_fw_valid ? fwstate_fw_version() : 0, true);
 

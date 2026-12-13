@@ -7,8 +7,11 @@ without the FW. The objects of the other app are not served: a FW object read in
 bootloader is refused, as on the board. What the hook does not answer, the demo bus answers
 from the EDS the device was made from.
 
+The node has two FW slots, as on the board: a download goes into the slot that does not hold
+the installed FW, so a download that fails after the header leaves that FW, which still starts.
+
 Not simulated: the time things take, a client abort halfway through (the demo bus hands the
-image over in one piece) and the rollback of a FW that does not confirm itself.
+image over in one piece) and a FW that does not confirm itself, so no rollback either.
 """
 from __future__ import annotations
 
@@ -22,8 +25,8 @@ from .download import CLEAR, PRODUCT_BL, PRODUCT_FW, RESET, START, STOP
 from .image import FW_PROJECT, MAX_SIZE, read_image, version_code, whole_image_fault
 
 #: what the simulated apps call themselves
-FW_VERSION = "0.5.0"
-BL_VERSION = "0.4.0"
+FW_VERSION = "0.6.0"
+BL_VERSION = "0.5.0"
 
 #: objects only one of the two apps has (docs/object-dictionary.md)
 _FW_ONLY = {0x6200, 0x2100}
@@ -169,10 +172,10 @@ class CandidateDemo(DemoHook):
             return None
         info = read_image(data)
         if info is None or info.project != FW_PROJECT:
-            n.status = 0x06       # refused at the header: the installed FW stays valid
+            n.status = 0x06       # refused at the header
             return _no(_BAD_IMAGE)
-        # the header passed: from here on the old FW is gone, as on the board
-        n.fw_valid, n.fw_version, n.fw_crc = False, "", 0
+        # the header passed: the image goes into the other slot, and whatever fails from here on
+        # leaves the installed FW valid, as on the board
         if len(data) > MAX_SIZE:
             n.status = 0x0A
             return _no(_FLASH_FAILED)

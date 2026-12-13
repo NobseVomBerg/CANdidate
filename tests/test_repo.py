@@ -47,6 +47,8 @@ def test_partitions_against_flash_all():
     p = partitions()
     assert p["otadata"] == flash_all.OTADATA
     assert p["ota_0"][0] == flash_all.FW_OFFSET
+    assert p["ota_1"][0] == flash_all.FW1_OFFSET
+    assert p["ota_1"][1] == p["ota_0"][1]  # both FW slots take the same image
     assert p["fctry"] == (flash_all.FCTRY_OFFSET, flash_all.FCTRY_MAX)
     assert p["factory"][0] == 0x10000  # named in the docstring of flash_all.py, the IDF writes it from the build
     assert "0x10000" in flash_all.__doc__

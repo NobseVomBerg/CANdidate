@@ -1,8 +1,14 @@
 id: "9104"
 name: "Cut image is refused"
-desc: "An image cut short is aborted; a good update afterwards succeeds."
+desc: "An image cut short is aborted at the end; the installed firmware still starts, and a good update afterwards succeeds."
 dut: selected
 steps:
   - candidate.download: {file: candidate_fw.bin, cut: 100000, expect_abort: "0x08000020", expect_status: "0x06"}
+  # the cut image went into the other FW slot: the installed FW is untouched
+  - mov: {to: R1, value: "0x700"}             # the boot-up of the device under test
+  - add: {to: R1, value: $node}
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 1, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
   - swdl: {file: candidate_fw.bin}
   - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}

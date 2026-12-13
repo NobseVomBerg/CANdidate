@@ -227,14 +227,30 @@ static uint32_t ns_get_u32(const char *ns, const char *key, uint32_t def)
     return value;
 }
 
-uint32_t persist_get_fw_crc(void)
+/* Slot 0 keeps the key of the one-slot layout, so a node updated from it keeps the CRC of its FW */
+static const char *fw_crc_key(uint8_t slot)
 {
-    return ns_get_u32("upd", "fw_crc", 0);
+    return slot == 1 ? "fw_crc1" : "fw_crc";
 }
 
-esp_err_t persist_set_fw_crc(uint32_t crc)
+uint32_t persist_get_fw_crc(uint8_t slot)
 {
-    return ns_set_u32("upd", "fw_crc", crc);
+    return ns_get_u32("upd", fw_crc_key(slot), 0);
+}
+
+esp_err_t persist_set_fw_crc(uint8_t slot, uint32_t crc)
+{
+    return ns_set_u32("upd", fw_crc_key(slot), crc);
+}
+
+uint8_t persist_get_fw_slot(void)
+{
+    return ns_get_u32("upd", "fw_slot", 0) == 1 ? 1 : 0;
+}
+
+esp_err_t persist_set_fw_slot(uint8_t slot)
+{
+    return ns_set_u32("upd", "fw_slot", slot == 1 ? 1 : 0);
 }
 
 uint8_t persist_get_fw_state(void)

@@ -1,0 +1,23 @@
+id: "9107"
+name: "Stopped halfway, the previous FW starts"
+desc: "The transfer is stopped at 50 percent; the firmware installed before still starts, and 0x1F56 shows its CRC in the bootloader and in the firmware. Needs a real bus (the demo bus hands the image over at once)."
+dut: selected
+preconditions:
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
+
+steps:
+  - mov: {to: R1, value: "0x700"}             # the boot-up of the device under test
+  - add: {to: R1, value: $node}
+  - sdo_read: {index: "0x1F56", sub: "0x01", into: R2}   # the CRC of the installed FW
+  - candidate.download: {file: candidate_fw.bin, stop_at: "50%", expect_status: "0x02"}
+  # the image went into the other FW slot: the installed FW is untouched
+  - sdo_read: {index: "0x1F56", sub: "0x01", into: R3}
+  - jump_ne: {a: R3, b: R2, to: other_crc}
+  - sdo_write: {index: "0x1F51", sub: "0x01", value: 1, size: 1}
+  - wait_for: {cob: R1, data: "00", timeout: 5}
+  - sdo_read: {index: "0x1018", sub: "0x02", expect: "0x43440001"}
+  - sdo_read: {index: "0x1F56", sub: "0x01", into: R3}
+  - jump_ne: {a: R3, b: R2, to: other_crc}
+  - end:
+  - label: other_crc
+  - fail: "0x1F56 is not the CRC the FW had before the download"

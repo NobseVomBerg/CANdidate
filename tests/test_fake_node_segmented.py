@@ -4,10 +4,12 @@ CANopen Bench downloads firmware always segmented with announced size; a Bench-s
 """
 
 import itertools
+import struct
 import threading
 import time
 import zlib
 
+import can
 import canopen
 import pytest
 from canopen.sdo.exceptions import SdoAbortedError
@@ -145,11 +147,13 @@ def test_status_busy_only_after_header_handover(make):
     assert fake.valid and fake.crc == zlib.crc32(first)
     _push(f, _data(7))  # the 128th segment: 896 bytes, the header is accepted
     assert fake.flash_status == 0x01  # error code 0, busy
-    assert not fake.valid and fake.crc == 0
+    assert fake.valid and fake.crc == zlib.crc32(first)  # the download goes into the other slot: the FW slot stays
+    assert fake.prev is None
     _push(f, _data(1106))
     f.close()
     assert fake.flash_status == 0x00
-    assert fake.valid
+    assert fake.valid and fake.crc == zlib.crc32(fake.received)
+    assert fake.prev is not None and fake.prev[0] == zlib.crc32(first)  # the old FW is the rollback target
 
 
 def test_status_untouched_by_initiate(make):
@@ -201,9 +205,9 @@ def test_size_mismatch_short_image_changes_nothing(make):
         _drop(f)
 
 
-def test_size_mismatch_long_image_gives_no_valid_program(make):
+def test_size_mismatch_long_image_keeps_the_fw_slot(make):
     fake, node = make()
-    _good(node)
+    first = _good(node)
     data = _data(1001)
     for announced, code in ((990, 0x06070012), (1010, 0x06070013)):
         f = _open(node, announced)
@@ -211,10 +215,11 @@ def test_size_mismatch_long_image_gives_no_valid_program(make):
             f.write(data)
             f.close()
         assert e.value.code == code
-        assert _status(node) == 0x02  # the header was accepted, the old FW is gone
-        assert _crc(node) == 0
+        assert _status(node) == 0x02  # the header was accepted, the download is lost; the FW slot stays valid
+        assert _crc(node) == zlib.crc32(first)
+        assert fake.valid
         _drop(f)
-        _good(node)
+        first = _good(node)
 
 
 def test_wrong_toggle(make):
@@ -244,7 +249,7 @@ def test_client_abort_before_header_changes_nothing(make):
 
 def test_client_abort_after_header_then_good_download(make):
     fake, node = make()
-    _good(node)
+    first = _good(node)
     f = _open(node, 3001)
     _push(f, _data(903))
     assert fake.flash_status == 0x01
@@ -252,7 +257,7 @@ def test_client_abort_after_header_then_good_download(make):
     _drop(f)
     time.sleep(0.2)
     assert _status(node) == 0x02
-    assert not fake.valid and fake.crc == 0
+    assert fake.valid and fake.crc == zlib.crc32(first)  # the FW slot stays valid
     data = _data(1200)
     node.sdo.download(0x1F50, 1, data)
     assert fake.received == data
@@ -276,14 +281,14 @@ def test_new_initiate_drops_open_stream(make):
 
 def test_stream_timeout_after_header(make):
     fake, node = make()
-    _good(node)
+    first = _good(node)
     f = _open(node, 3001)
     _push(f, _data(903))
     time.sleep(1.4)
     _drop(f)
     assert _status(node) == 0x02
     assert fake.received == _data(1200)  # the old bytes are only a record of the last good download
-    assert not fake.valid
+    assert fake.valid and _crc(node) == zlib.crc32(first)  # the FW slot stays valid
     data = _data(300)
     node.sdo.download(0x1F50, 1, data)
     assert fake.received == data
@@ -393,9 +398,9 @@ def test_block_size_mismatch_at_end(make, announced, code):
     with pytest.raises(SdoAbortedError) as e:
         _raw_block(node, announced, _data(2500))  # more than one sub-block (889 bytes)
     assert e.value.code == code
-    assert _status(node) == 0x02  # the first sub-block was handed over: the old FW is discarded
-    assert _crc(node) == 0
-    assert not fake.valid
+    assert _status(node) == 0x02  # the first sub-block was handed over: the download is lost
+    assert _crc(node) == zlib.crc32(first)  # the FW slot stays valid
+    assert fake.valid
     assert fake.received == first
     _good(node)  # a following download works at once
     assert _status(node) == 0x00
@@ -419,7 +424,7 @@ def test_block_wrong_crc_at_end(make):
         _raw_block(node, 2000, _data(2000), crc=0x1234)
     assert e.value.code == 0x05040004
     assert _status(node) == 0x02
-    assert _crc(node) == 0
+    assert _crc(node) == zlib.crc32(first)  # the FW slot stays valid
     assert fake.received == first
 
 
@@ -536,10 +541,10 @@ def test_identity_in_bl_state(make):
 
 def test_default_versions(make):
     fake, node = make(state="bl")
-    assert _u32(node, 0x1018, 3) == version_code("0.4.0")
+    assert _u32(node, 0x1018, 3) == version_code("0.5.0")
     assert _u32(node, 0x1018, 4) == 0x12345678
     fake_fw, node_fw = make(state="fw")
-    assert _u32(node_fw, 0x1018, 3) == version_code("0.5.0")
+    assert _u32(node_fw, 0x1018, 3) == version_code("0.6.0")
 
 
 def test_installed_version_follows_the_image(make):
@@ -565,15 +570,64 @@ def test_start_without_valid_fw_is_refused_with_device_state(make):
     assert fake.state == "bl"
 
 
-def test_rollback(make):
-    """The started FW does not come up: the IDF bootloader rolls it back and the BL is there again, without a FW."""
+def _wait_bootups(fake, count, timeout=2.0):
+    deadline = time.monotonic() + timeout
+    while fake.bootups < count and time.monotonic() < deadline:
+        time.sleep(0.02)
+
+
+def _drain(bus, seconds=0.3):
+    """The frames on the bus for a while, as (id, data)."""
+    frames = []
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        msg = bus.recv(timeout=0.05)
+        if msg is not None:
+            frames.append((msg.arbitration_id, bytes(msg.data)))
+    return frames
+
+
+def test_rollback_to_the_previous_fw(make):
+    """The started FW does not confirm itself: the IDF bootloader runs the previous FW again; the rolled-back image
+    becomes the other slot and the node reports it with an EMCY and a reset."""
+    fake, node = make(state="fw", rollback=True)
+    old_version = fake.fw_version
+    image = _data(2000)
+    # a second client on the bus only listens, for the EMCY frames
+    listener = can.Bus(interface="virtual", channel=fake.channel, receive_own_messages=False)
+    try:
+        node.sdo.download(0x1F51, 1, b"\x00")  # FW -> BL
+        _wait_bootups(fake, 1)
+        assert fake.state == "bl"
+        node.sdo.download(0x1F50, 1, image)
+        assert _status(node) == 0x00
+        node.sdo.download(0x1F51, 1, b"\x01")  # answered; the new FW does not confirm itself
+        _wait_bootups(fake, 2)
+        frames = _drain(listener)
+    finally:
+        listener.shutdown()
+    assert fake.states == ["fw", "bl", "fw"]
+    assert fake.bootups == 2
+    assert fake.state == "fw"
+    assert fake.valid and fake.crc == 0 and fake.fw_version == old_version
+    assert _crc(node) == 0
+    assert node.sdo.upload(0x100A, 0) == old_version.encode()
+    assert _u32(node, 0x1018, 2) == 0x43440001
+    assert fake.prev == (zlib.crc32(image), fake.prev[1])  # the rolled-back image is the other slot
+    new_crc = zlib.crc32(image)
+    assert (0x80 + 0x10, struct.pack("<HBBI", 0x6200, 0x00, 0x41, new_crc)) in frames
+    assert (0x80 + 0x10, struct.pack("<HBBI", 0x0000, 0x00, 0x41, new_crc)) in frames
+    emcy = [d for cob, d in frames if cob == 0x90]
+    assert len(emcy) == 2 and emcy[0][:2] == struct.pack("<H", 0x6200)  # the report first, the reset right after it
+
+
+def test_rollback_without_a_previous_fw(make):
+    """No previous FW: the IDF bootloader rolls back into the BL, without a valid FW."""
     fake, node = make(state="bl", rollback=True)
     node.sdo.download(0x1F50, 1, _data(2000))
     assert _status(node) == 0x00
     node.sdo.download(0x1F51, 1, b"\x01")  # answered
-    deadline = time.monotonic() + 2
-    while fake.bootups < 1 and time.monotonic() < deadline:
-        time.sleep(0.02)
+    _wait_bootups(fake, 1)
     assert fake.bootups == 1  # the BL's boot-up
     assert fake.state == "bl"
     assert "fw" not in fake.states
@@ -583,3 +637,28 @@ def test_rollback(make):
     with pytest.raises(SdoAbortedError) as e:  # a second start is refused: there is no valid FW any more
         node.sdo.download(0x1F51, 1, b"\x01")
     assert e.value.code == 0x08000022
+
+
+def test_aborted_download_leaves_the_old_fw_startable(make):
+    """After an abort behind the accepted header 0x1F57 = 0x02, and the FW slot is still valid: 0x1F51 = 1 starts it."""
+    fake, node = make(state="fw")
+    old_version = fake.fw_version
+    node.sdo.download(0x1F51, 1, b"\x00")
+    _wait_bootups(fake, 1)
+    assert fake.state == "bl"
+    f = _open(node, 3001)
+    _push(f, _data(903))  # the header is accepted
+    assert _status(node) == 0x01
+    node.sdo.abort(0x08000000)
+    _drop(f)
+    time.sleep(0.2)
+    assert _status(node) == 0x02
+    assert _crc(node) == 0
+    assert _u32(node, 0x2000, 3) == version_code(old_version)
+    node.sdo.download(0x1F51, 1, b"\x01")
+    _wait_bootups(fake, 2)
+    assert fake.state == "fw"
+    assert fake.states == ["fw", "bl", "fw"]
+    assert fake.valid and fake.crc == 0
+    assert _crc(node) == 0
+    assert node.sdo.upload(0x100A, 0) == old_version.encode()
