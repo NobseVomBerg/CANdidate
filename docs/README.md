@@ -30,11 +30,11 @@ recreated from them: read only what the task needs.
 | [M2](milestones/M2-firmware-od.md) | FW object dictionary, LED, PDO, LSS, EDS in the Bench | done |
 | [M3](milestones/M3-bootloader-app.md) | Partitions, BL app, boot chain with image check, recovery | done |
 | [M4](milestones/M4-program-download.md) | Program download in the BL, reference update script | done |
-| [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | plugin and 33 system test cases (Bench session); all pass on a real bus, the 3 operator cases in runs of their own |
+| [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | plugin and 33 system test cases (Bench session); all pass on a real bus, the 3 operator cases in runs of their own; acceptance run after M9 part 1 |
 | [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, README | done; the first module (block F) moved to M7 |
-| [M7](milestones/M7-module-system.md) | Module system (setups, OD per setup, shared buses), first module: temperature and humidity | planned |
-| [M8](milestones/M8-display-motion.md) | Modules: motion detector, displays | planned |
-| [M9](milestones/M9-wifi-ota.md) | WiFi module, OTA over WiFi with two app slots | planned; layout decision before 1.0.0 |
+| [M7](milestones/M7-module-system.md) | Module system (setups, OD per setup, shared buses), first module: temperature and air pressure (BMP085) | planned |
+| [M8](milestones/M8-display-motion.md) | Modules: motion detector, displays, value logger on SD card | planned |
+| [M9](milestones/M9-wifi-ota.md) | Part 1: second FW slot. Part 2: WiFi module, OTA over WiFi, signed images | part 1 planned before the 1.0.0 tag; part 2 planned |
 
 Set the status to `in progress` / `done` in the same change that does the work.
 

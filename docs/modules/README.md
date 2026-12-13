@@ -37,7 +37,8 @@ default build has none and stays the reference node of M1 to M6. Planned in
 - **Tasks:** the CANopen tasks run on core 1. Module tasks run at priority 4
   or lower and never block an OD access. WiFi and lwIP run on core 0.
 - **Profile objects first:** CiA 401 where it fits (digital inputs 0x6000,
-  analog inputs 0x6401), manufacturer objects in the module's own range.
+  analog inputs 0x6401 with 16 bit and 0x6402 with 32 bit), manufacturer
+  objects in the module's own range.
 - **Parameters** that are OD objects go into the storage group
   `PERSIST_COMM`, so 0x1010 saves and 0x1011 clears them. Other data uses the
   namespace `mod_<name>`, which 0x1011 clears as well.
@@ -48,10 +49,11 @@ default build has none and stays the reference node of M1 to M6. Planned in
 
 | Module | Function | Mask bit | OD | Test cases | Milestone |
 |---|---|---|---|---|---|
-| `climate` | temperature and humidity, I2C | 0 | 0x6401:01–02, 0x2200 | TC92xx | M7 |
+| `climate` | temperature and air pressure (BMP085), humidity with a later chip; I2C | 0 | 0x6401:01, 0x6402:01, 0x2200 | TC92xx | M7 |
 | `motion` | motion detector (PIR), GPIO | 1 | 0x6000:01, 0x2300 | TC93xx | M8 |
 | `display` | OLED or colour display, panel chosen in Kconfig | 2 | 0x2400 | TC94xx | M8 |
 | `wifi` | WiFi station, OTA over WiFi | 3 | 0x2500–0x2502 | TC95xx | M9 |
+| `logger` | value logger: the values of a build as CSV on an SD card, SPI | 4 | 0x2600–0x2601 | TC96xx | M8 |
 
-All four are planned. A module gets its doc file `<name>.md` when its work
+All five are planned. A module gets its doc file `<name>.md` when its work
 starts.

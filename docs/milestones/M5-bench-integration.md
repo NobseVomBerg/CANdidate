@@ -64,8 +64,9 @@ listed in [testing.md](../testing.md).
 - [ ] All system test cases green in one report.
 - [ ] `bench/README.md` is enough to set up a fresh Bench.
 
-Before the 1.0.0 tag: decision D1 of [M9](M9-wifi-ota.md) (two app slots for
-OTA over WiFi).
+Before the acceptance run: part 1 of [M9](M9-wifi-ota.md), the second FW slot
+(decided 2026-12-13), so that 1.0.0 has its final flash layout and the run
+covers it.
 
 ## As built (so far)
 

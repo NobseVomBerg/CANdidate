@@ -73,8 +73,8 @@ One `partitions.csv` in the repo root, used by both apps.
 - The build's size check compares every app with the smallest app partition
   (`factory`, 512 kB), also the FW that lives in the 2 MB slot. Modules will
   outgrow that: M7 checks the FW against its own slot.
-- Planned: a second FW slot for OTA over WiFi
-  ([M9](milestones/M9-wifi-ota.md), decision before 1.0.0).
+- Planned before the 1.0.0 tag: a second FW slot (layout and rules in
+  [M9](milestones/M9-wifi-ota.md) part 1, decided 2026-12-13).
 - The IDF bootloader with the recovery and rollback options is 0x6b60 of
   0x7000 bytes (4 % free). If an IDF update makes it grow, lower `CONFIG_BOOTLOADER_LOG_LEVEL`.
 
@@ -115,6 +115,8 @@ bus-off and TX overflow: [can-port.md](can-port.md).
   transform stage is empty. It is the place for decryption in proprietary
   devices; the protocol does not change.
 - Flash Encryption and Secure Boot stay disabled (they burn eFuses for good).
+  Signed images without Secure Boot are planned as a build option
+  ([M9](milestones/M9-wifi-ota.md)).
 - CiA 710 (generic bootloader) was not available when this was written.
 
 ## 7. Recovery

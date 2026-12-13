@@ -50,10 +50,11 @@ Four version numbers, all `major.minor.patch`.
 | M4 done (program download) | 0.4.0 | 0.2.0 | 0.3.0 |
 | M6 blocks A, B, C, E (store/restore, fault injection, factory data, CI) | 0.5.0 | 0.3.0 | 0.4.0 |
 | M6 block D (app rollback) | 0.6.0 | 0.4.0 | 0.5.0 |
+| M9 part 1 (second FW slot) | 0.7.0 | 0.5.0 | 0.6.0 |
 | M5 done (Bench integration, all system tests green) | 1.0.0 | 1.0.0 | 1.0.0 |
 
 The table is a guide: the rules above decide, and a number is never reused.
 
-After 1.0.0 the module milestones M7 and M8 raise minor versions. The two app
-slots of M9 are a major step unless they land before 1.0.0 (decision D1 in
-[M9](milestones/M9-wifi-ota.md)).
+After 1.0.0 the module milestones M7, M8 and part 2 of M9 raise minor
+versions. The second FW slot ([M9](milestones/M9-wifi-ota.md) part 1) comes
+before 1.0.0, so 1.0.0 has the final flash layout.
