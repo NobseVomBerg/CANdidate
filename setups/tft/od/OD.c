@@ -70,6 +70,16 @@ OD_ATTR_PERSIST_COMM OD_PERSIST_COMM_t OD_PERSIST_COMM = {
         .applicationObject6 = 0x00000000,
         .applicationObject7 = 0x00000000,
         .applicationObject8 = 0x00000000
+    },
+    .x2400_display = {
+        .highestSub_indexSupported = 0x07,
+        .page = 0x00,
+        .line1 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        .line2 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        .line3 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        .line4 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+        .brightness = 0x64,
+        .status = 0x00
     }
 };
 
@@ -134,6 +144,7 @@ typedef struct {
     OD_obj_array_t o_1F56_programSoftwareIdentification;
     OD_obj_record_t o_2000_deviceInfo[6];
     OD_obj_record_t o_2100_faultInjection[5];
+    OD_obj_record_t o_2400_display[8];
     OD_obj_array_t o_6200_writeOutput8_bit;
 } ODObjs_t;
 
@@ -516,6 +527,56 @@ static CO_PROGMEM ODObjs_t ODObjs = {
             .dataLength = 1
         }
     },
+    .o_2400_display = {
+        {
+            .dataOrig = &OD_PERSIST_COMM.x2400_display.highestSub_indexSupported,
+            .subIndex = 0,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_PERSIST_COMM.x2400_display.page,
+            .subIndex = 1,
+            .attribute = ODA_SDO_RW,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_PERSIST_COMM.x2400_display.line1[0],
+            .subIndex = 2,
+            .attribute = ODA_SDO_RW | ODA_STR,
+            .dataLength = 20
+        },
+        {
+            .dataOrig = &OD_PERSIST_COMM.x2400_display.line2[0],
+            .subIndex = 3,
+            .attribute = ODA_SDO_RW | ODA_STR,
+            .dataLength = 20
+        },
+        {
+            .dataOrig = &OD_PERSIST_COMM.x2400_display.line3[0],
+            .subIndex = 4,
+            .attribute = ODA_SDO_RW | ODA_STR,
+            .dataLength = 20
+        },
+        {
+            .dataOrig = &OD_PERSIST_COMM.x2400_display.line4[0],
+            .subIndex = 5,
+            .attribute = ODA_SDO_RW | ODA_STR,
+            .dataLength = 20
+        },
+        {
+            .dataOrig = &OD_PERSIST_COMM.x2400_display.brightness,
+            .subIndex = 6,
+            .attribute = ODA_SDO_RW,
+            .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_PERSIST_COMM.x2400_display.status,
+            .subIndex = 7,
+            .attribute = ODA_SDO_R,
+            .dataLength = 1
+        }
+    },
     .o_6200_writeOutput8_bit = {
         .dataOrig0 = &OD_RAM.x6200_writeOutput8_bit_sub0,
         .dataOrig = &OD_RAM.x6200_writeOutput8_bit[0],
@@ -552,6 +613,7 @@ static OD_ATTR_OD OD_entry_t ODList[] = {
     {0x1F56, 0x02, ODT_ARR, &ODObjs.o_1F56_programSoftwareIdentification, NULL},
     {0x2000, 0x06, ODT_REC, &ODObjs.o_2000_deviceInfo, NULL},
     {0x2100, 0x05, ODT_REC, &ODObjs.o_2100_faultInjection, NULL},
+    {0x2400, 0x08, ODT_REC, &ODObjs.o_2400_display, NULL},
     {0x6200, 0x02, ODT_ARR, &ODObjs.o_6200_writeOutput8_bit, NULL},
     {0x0000, 0x00, 0, NULL, NULL}
 };

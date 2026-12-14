@@ -24,6 +24,36 @@ menu "CANdidate board"
         int "Recovery jumper GPIO (to GND), -1 for none"
         default -1
 
+    config CANDIDATE_PIN_SPI_SCK
+        int "SPI bus SCK GPIO, -1 for none"
+        default -1
+        help
+            The shared SPI bus of the modules (components/bus_spi, FW only). Set by the board profile in boards/.
+
+    config CANDIDATE_PIN_SPI_MOSI
+        int "SPI bus MOSI GPIO, -1 for none"
+        default -1
+
+    config CANDIDATE_PIN_SPI_MISO
+        int "SPI bus MISO GPIO, -1 for none"
+        default -1
+
+    config CANDIDATE_PIN_DISPLAY_CS
+        int "SPI display chip select GPIO, -1 for none"
+        default -1
+
+    config CANDIDATE_PIN_DISPLAY_DC
+        int "SPI display data/command GPIO, -1 for none"
+        default -1
+
+    config CANDIDATE_PIN_DISPLAY_RST
+        int "Display reset GPIO, -1 if not wired (reset by command)"
+        default -1
+
+    config CANDIDATE_PIN_DISPLAY_BACKLIGHT
+        int "Display backlight GPIO (PWM), -1 if not wired (full brightness)"
+        default -1
+
     config CANDIDATE_HW_VARIANT
         int "Default for hw_variant"
         default 0

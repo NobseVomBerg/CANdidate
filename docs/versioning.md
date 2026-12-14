@@ -56,6 +56,7 @@ Four version numbers, all `major.minor.patch`.
 | M9 part 1 (second FW slot) | 0.7.0 | 0.5.0 | 0.6.0 |
 | M5 done (Bench integration, all system tests green) | 1.0.0 | 1.0.0 | 1.0.0 |
 | M7 steps 1–5 (setups, module mask, CANopen on core 1) | – | 1.0.0 | 1.1.0 |
+| M8 display module, setup `tft` (EDS file version 3) | – | 1.0.0 | 1.2.0 |
 
 The table is a guide: the rules above decide, and a number is never reused.
 

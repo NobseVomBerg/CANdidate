@@ -42,10 +42,12 @@ else()
     set(CANDIDATE_APP_PARTITION factory)
 endif()
 
-# Modules and setups are FW only (docs/modules/README.md). Every module component is in the FW build, so its Kconfig
-# exists; a setup switches modules on and brings the OD made for them.
+# Modules, the buses they share and setups are FW only (docs/modules/README.md). Every module and bus component is in
+# the FW build, so its Kconfig exists; a setup switches modules on and brings the OD made for them. A module or bus
+# component compiles nothing while no module of the setup needs it, so the reference FW links as without them.
 if(CANDIDATE_APP STREQUAL "fw")
-    file(GLOB CANDIDATE_MODULE_DIRS LIST_DIRECTORIES true "${CANDIDATE_ROOT}/components/mod_*")
+    file(GLOB CANDIDATE_MODULE_DIRS LIST_DIRECTORIES true "${CANDIDATE_ROOT}/components/bus_*"
+        "${CANDIDATE_ROOT}/components/mod_*")
     list(APPEND EXTRA_COMPONENT_DIRS ${CANDIDATE_MODULE_DIRS})
 endif()
 

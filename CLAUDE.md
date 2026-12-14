@@ -10,6 +10,7 @@ a task needs; `docs/architecture.md` first.
 - `components/co_port_esp32/` — CANopenNode driver on `esp_twai`, tasks, LSS
 - `components/candidate_common/` — board profile, persistence (NVS), versions
 - `components/mod_<name>/` — optional modules (sensor, display, WiFi …), FW only (from M7)
+- `components/bus_<name>/` — shared buses of the modules (I2C from M7, SPI from M8), FW only
 - `bootloader_app/` — BL app (`factory`): `main/`, `od/`, `config/` (stack switches)
 - `firmware/` — FW app (`ota_0` / `ota_1`): `main/`, `od/`, `config/` (stack switches)
 - `boards/` — one `<name>.defaults` per board

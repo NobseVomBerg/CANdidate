@@ -11,8 +11,8 @@
 
     File info:
         File Names:   OD.h; OD.c
-        Project File: candidate_fw_empty.xdd
-        File Version: 2
+        Project File: candidate_fw_tft.xdd
+        File Version: 3
 
         Created:      23.11.2020 12:00:00
         Created By:   
@@ -108,6 +108,16 @@ typedef struct {
         uint32_t applicationObject7;
         uint32_t applicationObject8;
     } x1A00_TPDOMappingParameter;
+    struct {
+        uint8_t highestSub_indexSupported;
+        uint8_t page;
+        char line1[21];
+        char line2[21];
+        char line3[21];
+        char line4[21];
+        uint8_t brightness;
+        uint8_t status;
+    } x2400_display;
 } OD_PERSIST_COMM_t;
 
 typedef struct {
@@ -184,7 +194,8 @@ extern OD_ATTR_OD OD_t *OD;
 #define OD_ENTRY_H1F56 &OD->list[18]
 #define OD_ENTRY_H2000 &OD->list[19]
 #define OD_ENTRY_H2100 &OD->list[20]
-#define OD_ENTRY_H6200 &OD->list[21]
+#define OD_ENTRY_H2400 &OD->list[21]
+#define OD_ENTRY_H6200 &OD->list[22]
 
 
 /*******************************************************************************
@@ -211,7 +222,8 @@ extern OD_ATTR_OD OD_t *OD;
 #define OD_ENTRY_H1F56_programSoftwareIdentification &OD->list[18]
 #define OD_ENTRY_H2000_deviceInfo &OD->list[19]
 #define OD_ENTRY_H2100_faultInjection &OD->list[20]
-#define OD_ENTRY_H6200_writeOutput8_bit &OD->list[21]
+#define OD_ENTRY_H2400_display &OD->list[21]
+#define OD_ENTRY_H6200_writeOutput8_bit &OD->list[22]
 
 
 /*******************************************************************************

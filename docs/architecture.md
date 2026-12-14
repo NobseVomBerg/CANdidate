@@ -116,6 +116,8 @@ NVS kept. Details: [boot-update.md](boot-update.md).
 - Only the FW takes modules; the BL stays the small CAN rescue app.
 - Each setup gets its own OD and EDS (base XDD plus module fragments);
   0x2000:05 lists the modules of a build, 0x1021 carries its EDS.
-- Shared buses (I2C, SPI) belong to `candidate_common`. The CANopen tasks of
-  the FW run on core 1 ([can-port.md](can-port.md)), module tasks below their
-  priority, WiFi on core 0.
+- Shared buses (I2C, SPI) are FW-only components (`components/bus_<name>`),
+  compiled only for a setup whose modules use them, so the BL and the
+  reference FW keep their images. The CANopen tasks of the FW run on core 1
+  ([can-port.md](can-port.md)), module tasks below their priority, WiFi on
+  core 0.

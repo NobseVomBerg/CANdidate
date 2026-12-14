@@ -1,0 +1,5 @@
+config CANDIDATE_BUS_SPI
+    bool
+    help
+        Builds the shared SPI bus of the modules (components/bus_spi). Not set by hand: a module that attaches a
+        device to the bus selects it.

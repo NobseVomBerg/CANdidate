@@ -1,0 +1,59 @@
+menu "CANdidate module display"
+
+    config CANDIDATE_DISPLAY_ENABLE
+        bool "Display module"
+        default n
+        help
+            A status page or four text lines on the panel chosen below, controlled by 0x2400
+            (docs/modules/display.md). A setup file switches it on (setups/tft.defaults).
+
+    if CANDIDATE_DISPLAY_ENABLE
+
+        choice CANDIDATE_DISPLAY_PANEL
+            prompt "Panel"
+            default CANDIDATE_DISPLAY_ILI9341
+
+            config CANDIDATE_DISPLAY_ILI9341
+                bool "ILI9341, 240x320 colour TFT on the SPI bus"
+                select CANDIDATE_BUS_SPI
+
+        endchoice
+
+        choice CANDIDATE_DISPLAY_ORIENTATION
+            prompt "Orientation"
+            default CANDIDATE_DISPLAY_LANDSCAPE
+
+            config CANDIDATE_DISPLAY_LANDSCAPE
+                bool "Landscape"
+            config CANDIDATE_DISPLAY_LANDSCAPE_FLIPPED
+                bool "Landscape, turned by 180 degrees"
+            config CANDIDATE_DISPLAY_PORTRAIT
+                bool "Portrait"
+            config CANDIDATE_DISPLAY_PORTRAIT_FLIPPED
+                bool "Portrait, turned by 180 degrees"
+
+        endchoice
+
+        config CANDIDATE_DISPLAY_SPI_MHZ
+            int "SPI clock for drawing, MHz"
+            range 1 40
+            default 10
+            help
+                The ILI9341 data sheet allows 10 MHz; 20 to 26 MHz usually work. The panel is read once at
+                start at 4 MHz, whatever is set here.
+
+        config CANDIDATE_DISPLAY_BGR
+            bool "Panel colour order BGR"
+            default y
+            help
+                Right for the Adafruit 2.4 inch breakout. Switch it off if red and blue are swapped.
+
+        config CANDIDATE_DISPLAY_INVERT
+            bool "Invert the colours"
+            default n
+            help
+                Some ILI9341 panels need it: switch it on if black shows white.
+
+    endif
+
+endmenu

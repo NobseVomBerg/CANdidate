@@ -1,0 +1,4 @@
+# Setup tft (docs/modules/display.md): the display module with an ILI9341 panel (Adafruit 2.4" TFT breakout). It also
+# proves the setup path (docs/modules/README.md).
+CONFIG_CANDIDATE_DISPLAY_ENABLE=y
+CONFIG_CANDIDATE_DISPLAY_ILI9341=y

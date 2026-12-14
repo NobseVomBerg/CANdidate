@@ -18,17 +18,23 @@ logger that writes the values of a build to an SD card.
 - One module; the panel is a Kconfig choice: SSD1306 or SH1106 (128×64,
   I2C, on the bus of M7), ST7789 (240×240, SPI), ILI9341 (240×320, SPI).
   The ILI9341 comes first: it is at hand (owner, 2026-12-13); the others
-  follow when a panel is at hand.
-- LVGL with `esp_lvgl_port` draws on every panel: one code path for all, at
-  roughly 200–300 kB of flash. Partial draw buffers only, because the
-  ESP-WROOM-32 has no PSRAM.
-- Content: a status page (node-ID, bitrate, NMT state, FW version, last
-  EMCY, values of the other modules of the build, found through the module
-  mask) or four text lines written over SDO (0x2400:02 to :05).
-  0x2400:01 selects the page, 0x2400:06 sets the brightness.
+  follow when a panel is at hand. Module doc: [display.md](../modules/display.md).
+- Decision (2026-12-14): an own small driver per panel on the `esp_lcd`
+  panel IO of ESP-IDF (SPI with DMA and the D/C line), its set-up a plain
+  list of command bytes, and an own text renderer with an embedded 8×8 font
+  (public domain), panel-neutral so a 1-bit panel (SSD1306) can follow.
+  Rejected: LVGL with `esp_lvgl_port`. A status display shows text; LVGL
+  comes from the component registry, so every FW build (each contains every
+  `mod_*` component) would carry a large library and need the network.
+- Content: a status page (node-ID, bitrate, NMT state, FW version, module
+  mask, last EMCY, values of the other modules of the build: those of the
+  mask, found in the code by their `OD_MOD_<MOD>`) or four text lines
+  written over SDO (0x2400:02 to :05). 0x2400:01 selects the page,
+  0x2400:06 sets the brightness.
 - A display task at priority 4 or lower, at most 5 updates per second. It
   reads the OD; other modules never call the display.
-- `bus_spi` in `candidate_common` for the SPI panels and the SD card.
+- `bus_spi`, a bus component like `bus_i2c` ([modules/README.md](../modules/README.md)),
+  for the SPI panels and the SD card.
 
 ## logger
 
@@ -54,13 +60,17 @@ logger that writes the values of a build to an SD card.
 
 1. Pins for the PIR, the SPI bus and the CS of the SD card from the inner
    pin rows (pinout in hardware.md), into the board profile and hardware.md.
+   **SPI bus and display done** (FW 1.2.0); the CS of the SD card stays free
+   on GPIO15, the PIR comes with `mod_motion`.
 2. `mod_motion`, setup `motion`, test cases TC93xx (Bench session).
-3. `mod_display` with the ILI9341 first, setup `climate_tft`; the other
-   panels when they are at hand.
+3. `mod_display` with the ILI9341 first, setup `tft` (the display alone; it
+   also proves the setup path); `climate_tft` comes when `mod_climate`
+   exists, the other panels when they are at hand. **Built** (FW 1.2.0); on
+   the board open.
 4. `mod_logger` on the SPI bus of step 3, setups `climate_log` and
    `climate_tft_log` (display and card on one bus), test cases TC96xx
    (Bench session).
-5. Module docs `motion.md`, `display.md` and `logger.md`.
+5. Module docs `motion.md`, `display.md` (done) and `logger.md`.
 
 ## Acceptance
 

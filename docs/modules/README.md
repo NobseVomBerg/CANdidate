@@ -12,6 +12,10 @@ default build has none and stays the reference node of M1 to M6. Planned in
 - **Component:** `components/mod_<name>/` with `CMakeLists.txt`, `Kconfig`
   (`CANDIDATE_<MOD>_ENABLE`, default n), the sources and `od/<name>.xdd`, the
   OD fragment. One doc per module, made from [_template.md](_template.md).
+  The sources compile only when the module is on, and the requirements are
+  `PRIV_REQUIRES` only: ESP-IDF ignores them for a component without
+  sources, so the reference FW, whose `firmware/main` requires every
+  module, links as without the modules.
 - **FW only:** the BL never takes a module; it stays the small CAN rescue app.
 - **Pins** come from the board profile like every other pin
   ([hardware.md](../hardware.md)); a module adds its own symbols.
@@ -22,15 +26,15 @@ default build has none and stays the reference node of M1 to M6. Planned in
   `idf.py -B build_<setup> -D SDKCONFIG=build_<setup>/sdkconfig -D BOARD=<board> -D SETUP=<setup> build`;
   `cmake/candidate.cmake` refuses another folder or sdkconfig, because an
   sdkconfig keeps its values. `flash_all.py --setup <name>` does the same.
-  `setups/empty.defaults` has no module: it proves the setup path.
+  The setup `tft` (the display) proves the setup path.
 - **Hooks:** `firmware/main/modules.c` calls the hooks of each enabled module,
   one `#if CONFIG_CANDIDATE_<MOD>_ENABLE` block per module and hook:
   `modules_init()` before the stack starts (OD extensions, the module's task),
   `modules_on_comm_reset()` after every communication reset (OD locked), the
   NMT state callback (mainline task) and `modules_on_1ms()` (1 ms task, OD
-  locked). A module that measures runs its own task instead. Each block also
-  checks `OD_MOD_<MOD>` of `od_layout.h`, so a build whose OD does not fit its
-  modules stops.
+  locked). A module that measures runs its own task instead. One more block
+  at the top includes the module's header and checks `OD_MOD_<MOD>` of
+  `od_layout.h`, so a build whose OD does not fit its modules stops.
 - **OD per setup:** `tools/od_export.py firmware` writes the reference OD and
   the OD of every setup (`--setup <name>`: one setup). It merges the base
   `firmware/od/candidate_fw.xdd` with the fragment of each module of the setup
@@ -51,8 +55,13 @@ default build has none and stays the reference node of M1 to M6. Planned in
 - **EDS on the device:** the FW embeds the EDS of its setup and serves it in
   0x1021 (store EDS); 0x1022 tells its format (0 = ASCII). The EDS is the
   description of the build, not its current values.
-- **Shared buses:** `candidate_common` opens I2C and SPI (`bus_i2c`,
-  `bus_spi`, pins in the board profile); modules attach their devices.
+- **Shared buses:** one component per bus, `components/bus_i2c` (M7) and
+  `bus_spi` (M8), FW only like the modules. It opens the bus once on the
+  pins of the board profile; modules attach their devices. A module selects
+  the bus in its Kconfig (`select CANDIDATE_BUS_I2C`) and lists the driver
+  (`esp_driver_i2c`) in its own `PRIV_REQUIRES`; without such a module the
+  bus compiles nothing. Not part of `candidate_common`: the BL links that,
+  and a new requirement there would change the BL image.
 - **Tasks:** the CANopen tasks run on core 1. Module tasks run at priority 4
   or lower and never block an OD access. WiFi and lwIP run on core 0.
 - **Profile objects first:** CiA 401 where it fits (digital inputs 0x6000,
@@ -74,5 +83,5 @@ default build has none and stays the reference node of M1 to M6. Planned in
 | `wifi` | WiFi station, OTA over WiFi | 3 | 0x2500–0x2502 | TC95xx | M9 |
 | `logger` | value logger: the values of a build as CSV on an SD card, SPI | 4 | 0x2600–0x2601 | TC96xx | M8 |
 
-All five are planned. A module gets its doc file `<name>.md` when its work
-starts.
+`display` is built ([display.md](display.md)); the others are planned. A
+module gets its doc file `<name>.md` when its work starts.

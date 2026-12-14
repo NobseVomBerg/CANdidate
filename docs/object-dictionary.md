@@ -56,6 +56,7 @@ Two ODs: `bootloader_app/od/candidate_bl.xdd` and `firmware/od/candidate_fw.xdd`
 | 0x1F57:01 | Flash status identification | x | – | see below |
 | 0x2000 | Device info | x | x | see below |
 | 0x2100 | Fault injection | – | x | see below |
+| 0x2400 | Display | – | setup | only in the OD of a setup with the display (`tft`): [modules/display.md](modules/display.md) |
 | 0x6200:01 | Write output 8-bit | – | x | bit 0 = LED, rw |
 
 ### 0x1F51 Program control (u8)
@@ -91,13 +92,15 @@ module; CiA 302-3 itself was not available.
 ### 0x1010 / 0x1011 Store and restore (u32, sub 01 only)
 
 - 0x1010:01 = 0x65766173 ("save") stores the communication parameters of the
-  running app: 0x1014, 0x1015, 0x1017 and the PDO parameters. They are loaded
-  at every start. Node-ID, bitrate and LED state are persistent without it.
+  running app: 0x1014, 0x1015, 0x1017 and the PDO parameters, in a setup also
+  the parameters of its modules (0x2400). They are loaded at every start.
+  Node-ID, bitrate and LED state are persistent without it.
 - 0x1011:01 = 0x64616F6C ("load") erases all stored settings of both apps,
   also node-ID, bitrate and LED state. Defaults apply after the next reset.
 - Another value is answered with abort 0x08000020. Both read 1.
-- An update keeps the stored parameters unless it changes the set of
-  communication objects ([architecture.md](architecture.md) §4).
+- An update keeps the stored parameters unless it changes the set of stored
+  objects ([architecture.md](architecture.md) §4); a switch between the
+  reference FW and a setup always does.
 
 ### 0x2100 Fault injection (FW, record)
 

@@ -1,6 +1,6 @@
 [FileInfo]
-FileName=candidate_fw_empty.eds
-FileVersion=2
+FileName=candidate_fw_tft.eds
+FileVersion=3
 FileRevision=1
 LastEDS=
 EDSVersion=4.0
@@ -787,9 +787,10 @@ DefaultValue=0x00
 PDOMapping=1
 
 [ManufacturerObjects]
-SupportedObjects=2
+SupportedObjects=3
 1=0x2000
 2=0x2100
+3=0x2400
 
 [2000]
 ParameterName=Device info
@@ -899,6 +900,84 @@ ObjectType=0x7
 ;StorageLocation=RAM
 DataType=0x0005
 AccessType=rw
+DefaultValue=0x00
+PDOMapping=0
+
+[2400]
+ParameterName=Display
+ObjectType=0x9
+;StorageLocation=PERSIST_COMM
+SubNumber=0x8
+
+[2400sub0]
+ParameterName=Highest sub-index supported
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0005
+AccessType=ro
+DefaultValue=0x07
+PDOMapping=0
+
+[2400sub1]
+ParameterName=Page
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0005
+AccessType=rw
+DefaultValue=0x00
+PDOMapping=0
+
+[2400sub2]
+ParameterName=Line 1
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0009
+AccessType=rw
+DefaultValue=
+PDOMapping=0
+
+[2400sub3]
+ParameterName=Line 2
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0009
+AccessType=rw
+DefaultValue=
+PDOMapping=0
+
+[2400sub4]
+ParameterName=Line 3
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0009
+AccessType=rw
+DefaultValue=
+PDOMapping=0
+
+[2400sub5]
+ParameterName=Line 4
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0009
+AccessType=rw
+DefaultValue=
+PDOMapping=0
+
+[2400sub6]
+ParameterName=Brightness
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0005
+AccessType=rw
+DefaultValue=100
+PDOMapping=0
+
+[2400sub7]
+ParameterName=Status
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0005
+AccessType=ro
 DefaultValue=0x00
 PDOMapping=0
 

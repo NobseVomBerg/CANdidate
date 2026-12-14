@@ -2,5 +2,6 @@
  * definition in OD.h. OD_XDD_CRC: CRC-32 of the XDD this OD was made from. OD_MOD_<MODULE>: the objects of
  * that module are in this OD. */
 #pragma once
-#define OD_PERSIST_COMM_LAYOUT 0x8e4ae36cU
-#define OD_XDD_CRC 0x476e6c53U
+#define OD_PERSIST_COMM_LAYOUT 0x22f1fd6eU
+#define OD_XDD_CRC 0xd5de6454U
+#define OD_MOD_DISPLAY 1

@@ -8,6 +8,7 @@
 
 /* Bits of the module mask, one per module, as #define MODULE_BIT_<MOD> (1UL << n): n is the bit of the module table
  * in docs/modules/README.md (tests/test_repo.py compares them). A module's line comes with the module. */
+#define MODULE_BIT_DISPLAY (1UL << 2)
 
 /* Bits of the modules this build contains (0x2000:05) */
 uint32_t modules_mask(void);

@@ -12,6 +12,10 @@ the Kconfig symbols below through `components/candidate_common/board.h`.
 | `CANDIDATE_PIN_LED` | status / application LED | yes (no LED) |
 | `CANDIDATE_LED_ACTIVE_LOW` | LED polarity | – |
 | `CANDIDATE_PIN_RECOVERY` | recovery jumper to GND | yes (no jumper) |
+| `CANDIDATE_PIN_SPI_SCK`, `_SPI_MOSI`, `_SPI_MISO` | SPI bus of the modules (`components/bus_spi`) | yes (no SPI) |
+| `CANDIDATE_PIN_DISPLAY_CS`, `_DISPLAY_DC` | SPI display: chip select, data/command | yes (no display) |
+| `CANDIDATE_PIN_DISPLAY_RST` | display reset | yes (reset by command) |
+| `CANDIDATE_PIN_DISPLAY_BACKLIGHT` | display backlight, PWM | yes (full brightness) |
 | `CANDIDATE_HW_VARIANT` | default for `hw_variant` (u16) | – |
 
 - The symbols are defined once in `components/candidate_common/Kconfig`.
@@ -53,10 +57,17 @@ v3.1, 40 MHz crystal, 4 MB flash, USB bridge CH9102.
 | CAN RX | 16 | IO16 (D4) | always usable on this board |
 | LED | 2 | IO2 (LED0) | on-board, active high (seen on the board, TC9123) |
 | Recovery | 26 | IO26 (D0) | jumper to GND, internal pull-up; held from the reset until the BL starts (5 s) → BL (TC9145) |
+| SPI SCK, MISO, MOSI | 18, 19, 23 | IO18 (D5), IO19 (D6), IO23 (D7) | the own pins of VSPI (no GPIO matrix); MISO with internal pull-up |
+| Display CS | 5 | IO5 (D8) | the CS0 pin of VSPI; strapping pin, its pull-up keeps the display deselected during reset |
+| Display D/C | 13 | IO13 (TCK) | inner row, below 3V3; a JTAG pin: no JTAG debugging with the display wired |
+| Display backlight | 4 | IO4 | outer row; optional, unwired = full brightness ([display](modules/display.md)) |
+| Display reset | – | – | not wired: the breakout resets the panel at power-on |
+| SD card CS | 15 | IO15 (TD0) | kept free for the logger (M8); strapping pin (boot messages), internal pull-up |
 
-- Every pin of this profile that needs a wire is on the inner pin rows, the
-  D1-mini rows (white outline on the board); the LED (GPIO2, outer row) is on
-  the board, and the outer rows carry no supply pin.
+- Every pin of this profile that needs a wire is on the inner pin rows: the
+  D1-mini rows (white outline on the board) and TCK and TD0 below them. Two
+  exceptions on the outer rows: the LED (GPIO2) is on the board, and the
+  display backlight (GPIO4) is optional. The outer rows carry no supply pin.
 - On a breadboard only one pin row per side can go down. On a standard
   breadboard the board covers the holes beside one of its rows; placed across
   the power-rail strip of a larger breadboard, both rows stay reachable (photo

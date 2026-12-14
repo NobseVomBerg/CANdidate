@@ -40,12 +40,12 @@ in [modules/README.md](../modules/README.md).
 | `.github/workflows/build.yml` | one build per setup |
 | `components/candidate_common/project_include.cmake` | size check of each app against its own partition |
 | `<app>/config/co_config_app.h` | moved from `<app>/od/`: a setup's OD folder holds generated files only |
-| `setups/empty.defaults` | setup without modules: proves the setup path |
 
 ## Steps
 
-1. Setup mechanism with an empty setup. The default build must not change
-   (same OD, same EDS, same image apart from the build date). **Done.**
+1. Setup mechanism, first proven with a setup without modules; since M8 the
+   setup `tft` proves it. The default build must not change (same OD, same
+   EDS, same image apart from the build date). **Done.**
 2. Size check: today every app is checked against `factory` (512 kB,
    [architecture.md](../architecture.md) §3). Point the FW's check at its own
    slot, so a FW with modules may grow past 512 kB. **Done.**
