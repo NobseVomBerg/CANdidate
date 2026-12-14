@@ -1,4 +1,6 @@
-"""``candidate.download``: one program download in a test case, with what a test needs to make
+"""The plugin's test steps: ``candidate.download`` and ``candidate.wait_app``.
+
+``candidate.download``: one program download in a test case, with what a test needs to make
 it go wrong and what it then expects.
 
 The core's ``swdl`` step is the good path: it takes a file from the firmware library and fails
@@ -28,7 +30,18 @@ from pathlib import Path
 
 from canopen_bench.plugin import StepType
 
-from .download import Stopped, UpdateFailed, flash_status, status_text, update
+from .download import (
+    BOOTUP_TIMEOUT_S,
+    PRODUCT_BL,
+    PRODUCT_FW,
+    Stopped,
+    UpdateFailed,
+    app_name,
+    flash_status,
+    status_text,
+    update,
+    wait_for,
+)
 from .image import with_project
 from .swdl import BenchLink
 
@@ -129,3 +142,64 @@ class DownloadStep(StepType):
             if status != want:
                 return "fail", f"expected 0x1F57 = {status_text(want)} — {said}"
         return "ok", said
+
+
+_APPS = {"fw": PRODUCT_FW, "bl": PRODUCT_BL}
+
+
+class WaitAppStep(StepType):
+    """``candidate.wait_app``: until 0x1018:02 answers the product code of one of the two apps,
+    through the restart after a 0x1F51:01 command, while the node does not answer::
+
+        - sdo_write: {index: "0x1F51", sub: "0x01", value: 1, size: 1}
+        - candidate.wait_app: {app: fw}               # timeout 10 s unless given
+        - candidate.wait_app: {app: bl, timeout: 5}
+
+    The product code names the app that answers now. A boot-up frame does not tell the two apps
+    apart, and a ``wait_for`` on one takes any boot-up from less than 400 ms before the step
+    (the bench's look-back) that no ``wait_for`` has used yet. After ``candidate.download`` that
+    can be the boot-up of the bootloader the download switched to: an image refused at its header
+    ends the step a few hundred milliseconds after that boot-up, the wait returned at once, and
+    the next read still met the bootloader, which was only about to start the FW."""
+
+    key = "wait_app"
+
+    def validate(self, val) -> str | None:
+        if not isinstance(val, dict) or val.get("app") not in _APPS:
+            return "candidate.wait_app: needs {app: fw} or {app: bl}"
+        unknown = sorted(set(val) - {"app", "timeout", "node"})
+        if unknown:
+            return f"candidate.wait_app: unknown key(s) {', '.join(unknown)}"
+        try:
+            if float(val.get("timeout", BOOTUP_TIMEOUT_S)) <= 0:
+                return "candidate.wait_app: timeout must be more than 0 s"
+        except (TypeError, ValueError):
+            return f"candidate.wait_app: timeout {val.get('timeout')!r} is no number of seconds"
+        return None
+
+    def label(self, val) -> str:
+        product = _APPS.get(val.get("app"), 0)
+        return f"wait for {app_name(product)} (0x1018:02 = 0x{product:08X})"
+
+    async def execute(self, bench, bus, node, val, regs, builtins) -> tuple[str, str]:
+        from canopen_bench.core import _resolve
+
+        target = int(_resolve(val["node"], regs, builtins)) if "node" in val else node
+        product = _APPS[val["app"]]
+        timeout = float(val.get("timeout", BOOTUP_TIMEOUT_S))
+        others: list[int] = []   # every other product code that answered meanwhile
+
+        def other(answered: int) -> None:
+            others.append(answered)
+
+        try:
+            await asyncio.to_thread(wait_for, BenchLink(bus, target), product, timeout,
+                                    give_up=other)
+        except UpdateFailed as exc:
+            said = exc.reason
+            if others:
+                said += f"; 0x1018:02 answered {app_name(others[-1])}"
+            return "fail", said
+        except Stopped:
+            return "error", "stopped"
+        return "ok", f"node {target:02d}: {app_name(product)} answers"

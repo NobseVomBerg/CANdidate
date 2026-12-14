@@ -19,7 +19,7 @@ from canopen_bench.db import Db  # noqa: E402
 from images import make_app_image  # noqa: E402
 
 from cob_candidate.plugin import CandidatePlugin  # noqa: E402
-from cob_candidate.steps import DownloadStep  # noqa: E402
+from cob_candidate.steps import DownloadStep, WaitAppStep  # noqa: E402
 
 NODE = fake_node.NODE_ID
 _channels = itertools.count()
@@ -174,3 +174,12 @@ def test_a_rollback_without_a_previous_fw_ends_in_the_bootloader(make):
     verdict, said = _swdl(bench)
     assert verdict == "fail" and "the bootloader runs again with 0x1F57 = 0x02" in said, said
     assert time.monotonic() - started < 8
+
+
+def test_wait_app_waits_through_the_restart(make):
+    bench, node = make()
+    assert bench.bus.sdo_write(NODE, "0x1F51", "01", "0x00").ok
+    step = WaitAppStep()
+    verdict, said = asyncio.run(step.execute(bench, bench.bus, NODE, {"app": "bl"}, {}, {}))
+    assert verdict == "ok", said
+    assert node.states == ["fw", "bl"]

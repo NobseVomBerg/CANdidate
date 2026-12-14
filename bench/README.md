@@ -31,7 +31,7 @@ list of the bootloader, whose EDS has a domain object without a default, can be 
 | System tests | `cob_candidate/testcases/` | TC9101–TC9164, see below |
 | Firmware list | `describe_firmware` | claims `candidate_fw` images up to 1.5 MB (one FW slot); BL images are not claimed |
 | Download | `swdl.py` | the sequence of `download.py` through the bench's bus |
-| Test step | `steps.py` | `candidate.download`: change the image, stop halfway, expect an abort |
+| Test steps | `steps.py` | `candidate.download`: change the image, stop halfway, expect an abort. `candidate.wait_app`: wait until 0x1018:02 answers the FW or the BL, through a restart |
 | Demo | `demo.py` | both apps, the switch, the download and its checks on the demo bus |
 
 ## Firmware download

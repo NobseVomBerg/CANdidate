@@ -18,7 +18,7 @@ from cob_candidate.demo import FW_VERSION  # noqa: E402
 from cob_candidate.download import PRODUCT_BL, PRODUCT_FW  # noqa: E402
 from cob_candidate.image import version_code  # noqa: E402
 from cob_candidate.plugin import CandidatePlugin  # noqa: E402
-from cob_candidate.steps import DownloadStep  # noqa: E402
+from cob_candidate.steps import DownloadStep, WaitAppStep  # noqa: E402
 
 
 @pytest.fixture
@@ -238,3 +238,29 @@ def test_a_selected_bootloader_shows_its_objects(bench):
     assert not isinstance(built, str), built
     rows = {(row[0], row[1]): row for group in built[0].values() for row in group}
     assert rows[("0x1F50", "01")][5] == "—"
+
+
+def _wait_app(bench, node, **val):
+    step = WaitAppStep()
+    assert step.validate(val) is None, step.validate(val)
+    return asyncio.run(step.execute(bench, bench.bus, node, val, {}, {}))
+
+
+def test_wait_app_waits_for_the_product_code_of_the_app(bench):
+    assert _wait_app(bench, 3, app="fw") == ("ok", "node 03: the FW answers")
+    assert bench.bus.sdo_write(3, "0x1F51", "01", "0x00").ok          # to the bootloader
+    assert _wait_app(bench, 3, app="bl")[0] == "ok"
+    verdict, said = _wait_app(bench, 3, app="fw", timeout=0.3)
+    assert verdict == "fail", said
+    assert "the FW did not answer within 0.3 s" in said and "answered the bootloader" in said
+
+
+@pytest.mark.parametrize("val, error", [
+    ({}, "needs {app: fw} or {app: bl}"),
+    ({"app": "xx"}, "needs {app: fw} or {app: bl}"),
+    ({"app": "fw", "wait": 1}, "unknown key(s) wait"),
+    ({"app": "fw", "timeout": "soon"}, "is no number of seconds"),
+    ({"app": "fw", "timeout": 0}, "more than 0 s"),
+])
+def test_wait_app_says_what_is_wrong_with_it(val, error):
+    assert error in (WaitAppStep().validate(val) or "")

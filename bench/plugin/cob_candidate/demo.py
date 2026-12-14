@@ -25,8 +25,8 @@ from .download import CLEAR, PRODUCT_BL, PRODUCT_FW, RESET, START, STOP
 from .image import FW_PROJECT, MAX_SIZE, read_image, version_code, whole_image_fault
 
 #: what the simulated apps call themselves
-FW_VERSION = "0.6.0"
-BL_VERSION = "0.5.0"
+FW_VERSION = "1.0.0"
+BL_VERSION = "1.0.0"
 
 #: objects only one of the two apps has (docs/object-dictionary.md)
 _FW_ONLY = {0x6200, 0x2100}

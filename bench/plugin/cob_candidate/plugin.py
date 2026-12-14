@@ -69,14 +69,16 @@ class CandidatePlugin(BenchPlugin):
         return [CandidateDemo()]
 
     def step_types(self) -> list[StepType]:
-        from .steps import DownloadStep
-        return [DownloadStep()]
+        from .steps import DownloadStep, WaitAppStep
+        return [DownloadStep(), WaitAppStep()]
 
     def emcy_codes(self) -> dict[int, str]:
-        # sent by the bootloader whenever it runs in place of the chosen FW; the extra bytes
-        # carry 0x1F57 (then 0x02)
-        return {0x6200: "the bootloader runs instead of the FW — the image failed the check at "
-                        "boot, or the FW did not confirm itself and was rolled back"}
+        # Sent by the bootloader whenever it runs in place of the chosen FW (the extra bytes
+        # carry 0x1F57, then 0x02), and by a FW that runs again after the IDF bootloader
+        # rolled back the new one (the extra bytes carry that image's CRC; cleared at once).
+        return {0x6200: "an image did not run: the FW failed the check at boot or did not "
+                        "confirm itself, and the previous FW runs again or, without one, the "
+                        "bootloader"}
 
     def mcp_instructions(self) -> str:
         return ("CANdidate is an ESP32 CANopen reference node with two apps under one node-ID: "

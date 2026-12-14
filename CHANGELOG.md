@@ -4,6 +4,46 @@ One section per project version (git tag). Each names the bootloader (BL) and
 firmware (FW) version it contains. The rules are in
 [docs/versioning.md](docs/versioning.md).
 
+## 1.0.0 — 2026-12-14
+
+BL 1.0.0, FW 1.0.0. Milestones M5 and M9 part 1; M1 to M6 are done. The CANopen
+Bench plugin `cob-candidate` 0.5.0 (in `bench/plugin`) needs `canopen-bench`
+1.0.206 or later.
+
+Tested on a real bus (Adafruit CAN Pal, IXXAT USB-to-CAN V2, 500 kbit/s): the
+31 automated system test cases of CANopen Bench pass in one report; the
+on-board self test (47 steps, `SELFTEST PASS`) and the host tests (157) pass.
+
+- Two firmware slots: a download goes into the slot that does not hold the
+  current firmware, so that firmware stays until the new image is checked and
+  still starts after an aborted or refused download. A firmware that does not
+  confirm itself falls back to the previous one, which reports the rollback
+  (EMCY 0x6200, error bit 0x41, info = the CRC of the rolled-back image)
+- New flash layout: `ota_0` and `ota_1` with 1.5 MB each, `fctry` at
+  0x390000. A node needs one flash over USB with `tools/flash_all.py`; nvs
+  keeps node-ID, bitrate and saved parameters, the factory data must be
+  written again
+- 0x1F56 in the firmware is the CRC-32 of its own slot. The download sequence
+  of `tools/update.py` and of the Bench plugin compares it with the file after
+  the start, so a rollback shows as a failed update
+- CANopen Bench plugin `cob-candidate`: the EDS of both apps, object panels
+  with named command values, the firmware download, 34 system test cases
+  (TC9101–TC9164) and a demo mode. `tools/update.py` runs the same download
+  sequence over python-canopen
+- Plugin test step `candidate.wait_app`: waits until 0x1018:02 answers the
+  product code of an app. TC9103, TC9104 and TC9107 use it after the start
+  instead of waiting for a boot-up, which an earlier boot-up of the
+  bootloader could answer
+- First tests on a real bus: boot-up, heartbeat, SDO, LED, LSS, program
+  download (also with the bus pulled during a transfer), store / restore,
+  fault injection, recovery pin (NVS kept)
+- d1mini32: the recovery pin is GPIO26 on the inner pin row
+- The three test cases that need an operator (TC9123, TC9145, TC9146) run
+  only when a change touches what they check
+- Docs: README quick start (wire, flash, update), boot chain and update in
+  `docs/boot-update.md`, plans for optional modules (M7, M8) and for WiFi
+  with OTA and signed images (M9 part 2)
+
 ## 0.6.0 — 2026-12-06
 
 BL 0.4.0, FW 0.5.0. Milestone M6, block D.

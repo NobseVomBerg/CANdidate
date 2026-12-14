@@ -79,12 +79,12 @@ layout and the run covers it.
 
 ## As built (so far)
 
-- Plugin `cob-candidate` 0.4.0, needs `canopen-bench>=1.0.206` (identity read
+- Plugin `cob-candidate` 0.5.0, needs `canopen-bench>=1.0.206` (identity read
   again after a boot-up, demo hooks know their devices, the node's own abort
   is reported; a boot-up answers one `wait_for`, `expect_emcy` hears an EMCY
   that is cleared at once, a string object compares as characters; the
   bootloader's object list builds). Modules: `image`, `download` (shared with `tools/update.py`),
-  `swdl`, `steps` (`candidate.download` for the negative cases), `demo`,
+  `swdl`, `steps` (`candidate.download` for the negative cases, `candidate.wait_app`), `demo`,
   `plugin`; two panels with named command values, test cases TC9101 to TC9164.
 - Demo mode of the Bench: TC9101 to TC9104 and TC9106 pass; TC9105 and
   TC9107 (stop at 50 %) need a bus that transfers in pieces. Against the simulated node on

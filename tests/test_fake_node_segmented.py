@@ -541,10 +541,10 @@ def test_identity_in_bl_state(make):
 
 def test_default_versions(make):
     fake, node = make(state="bl")
-    assert _u32(node, 0x1018, 3) == version_code("0.5.0")
+    assert _u32(node, 0x1018, 3) == version_code("1.0.0")
     assert _u32(node, 0x1018, 4) == 0x12345678
     fake_fw, node_fw = make(state="fw")
-    assert _u32(node_fw, 0x1018, 3) == version_code("0.6.0")
+    assert _u32(node_fw, 0x1018, 3) == version_code("1.0.0")
 
 
 def test_installed_version_follows_the_image(make):

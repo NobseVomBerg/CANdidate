@@ -18,8 +18,8 @@ PRODUCT_FW = 0x43440001
 PRODUCT_BL = 0x43440002
 # Versions of a fresh node (the current release). 0x100A, 0x1018:03 and 0x2000:03 then follow fw_version and
 # bl_version; a stored image sets fw_version to its own version, as on the board.
-VERSION_FW = "0.6.0"
-VERSION_BL = "0.5.0"
+VERSION_FW = "1.0.0"
+VERSION_BL = "1.0.0"
 SWITCH_DELAY_S = 0.1  # 100 ms between the answer to 0x1F51 and the boot-up
 BLKSIZE = 127
 
