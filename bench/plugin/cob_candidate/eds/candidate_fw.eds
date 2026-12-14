@@ -1,6 +1,6 @@
 [FileInfo]
 FileName=candidate_fw.eds
-FileVersion=1
+FileVersion=2
 FileRevision=1
 LastEDS=
 EDSVersion=4.0
@@ -795,7 +795,7 @@ SupportedObjects=2
 ParameterName=Device info
 ObjectType=0x9
 ;StorageLocation=RAM
-SubNumber=0x5
+SubNumber=0x6
 
 [2000sub0]
 ParameterName=Highest sub-index supported
@@ -803,7 +803,7 @@ ObjectType=0x7
 ;StorageLocation=RAM
 DataType=0x0005
 AccessType=ro
-DefaultValue=0x04
+DefaultValue=0x05
 PDOMapping=0
 
 [2000sub1]
@@ -840,6 +840,15 @@ ObjectType=0x7
 DataType=0x0005
 AccessType=ro
 DefaultValue=0x01
+PDOMapping=0
+
+[2000sub5]
+ParameterName=Module mask
+ObjectType=0x7
+;StorageLocation=RAM
+DataType=0x0007
+AccessType=ro
+DefaultValue=0x00000000
 PDOMapping=0
 
 [2100]

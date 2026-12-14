@@ -8,6 +8,14 @@
 
 #include "CANopen.h"
 
+/* Core of the CANopen tasks (mainline, 1 ms, RX dispatch), -1 = no affinity (Kconfig CANDIDATE_CO_CORE). The mainline
+ * task creates the TWAI node in every communication reset, so the TWAI interrupt is allocated on this core too. */
+#if CONFIG_CANDIDATE_CO_CORE < 0
+#define CO_APP_TASK_CORE tskNO_AFFINITY
+#else
+#define CO_APP_TASK_CORE CONFIG_CANDIDATE_CO_CORE
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif

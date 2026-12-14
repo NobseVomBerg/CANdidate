@@ -4,7 +4,7 @@
 
 | Level | What | How | From |
 |---|---|---|---|
-| Build check | both apps compile for every board profile | `idf.py -D BOARD=<name> build` in `bootloader_app/` and `firmware/` | M1 |
+| Build check | both apps compile for every board profile, the FW also for every setup | `idf.py -D BOARD=<name> build` in `bootloader_app/` and `firmware/`; setups as in [modules/README.md](modules/README.md) | M1, setups M7 |
 | Host tests | the tools, the plugin and the facts that live in more than one file; no board, no bus | `python -m pytest tests bench/plugin/tests`, also in CI | M6 |
 | System tests | behaviour of the real node on the bus | CANopen Bench, YAML test cases, trace + HTML report | M2 |
 
@@ -63,9 +63,9 @@ Bench tests: it brings `canopen-bench` from PyPI); no ESP-IDF needed. CI:
 |---|---|
 | `tests/test_update.py` | `tools/update.py` against a simulated node (`tests/fake_node.py`) on python-can's virtual bus: update from the FW and from the BL, `--no-start`, refused image, wrong CRC, rollback, the file check before the bus is touched |
 | `tests/test_fake_node_segmented.py` | the simulated node itself: block and segmented download, header check, flash status, identity objects, rollback |
-| `tests/test_repo.py` | facts in more than one file: partition offsets, product codes, version format, `od_layout.h` and the EDS files against `OD.h`, image limits and demo versions of the plugin |
+| `tests/test_repo.py` | facts in more than one file: partition offsets, product codes, version format, image limits and demo versions of the plugin; for every OD (both apps, every setup) `od_layout.h` and the EDS against `OD.h` and the XDD it was made from, OD entries in index order; setup files and their generated files, the build folders of `flash_all.py`, the module mask bits against the module table |
 | `bench/plugin/tests/` | the plugin (written by the Bench session): image reading, download sequence; with an installed Bench also the demo bus and the virtual bus against the simulated node |
-| `tests/test_od_export.py` | the layout number of `tools/od_export.py` |
+| `tests/test_od_export.py` | `tools/od_export.py`: the layout number, the merge of module fragments (objects added, a disabled base object replaced, conflicts refused), the modules of a setup file |
 | `tests/test_version.py` | `version_parse()`, compiled with the host C compiler (skipped where none is installed, as on the Windows development machine) |
 
 - The simulated node is written for the tests, because python-canopen's own

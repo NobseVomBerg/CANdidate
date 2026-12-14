@@ -11,3 +11,6 @@
 #define CO_CONFIG_EM                                                                                                   \
     (CO_CONFIG_EM_PRODUCER | CO_CONFIG_EM_HISTORY | CO_CONFIG_GLOBAL_FLAG_CALLBACK_PRE                                 \
      | CO_CONFIG_GLOBAL_FLAG_TIMERNEXT)
+
+/* NMT state callback for the modules (firmware/main/modules.c), with the default flags of CO_NMT_Heartbeat.h */
+#define CO_CONFIG_NMT (CO_CONFIG_NMT_CALLBACK_CHANGE | CO_CONFIG_GLOBAL_FLAG_CALLBACK_PRE | CO_CONFIG_GLOBAL_FLAG_TIMERNEXT)

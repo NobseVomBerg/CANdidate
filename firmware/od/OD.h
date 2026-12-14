@@ -12,7 +12,7 @@
     File info:
         File Names:   OD.h; OD.c
         Project File: candidate_fw.xdd
-        File Version: 1
+        File Version: 2
 
         Created:      23.11.2020 12:00:00
         Created By:   
@@ -131,6 +131,7 @@ typedef struct {
         uint32_t BLVersion;
         uint32_t FWVersion;
         uint8_t runningApp;
+        uint32_t moduleMask;
     } x2000_deviceInfo;
     struct {
         uint8_t highestSub_indexSupported;

@@ -217,7 +217,7 @@ void co_port_init(void)
     s_od_mutex = xSemaphoreCreateRecursiveMutex();
     s_rx_queue = xQueueCreate(RX_QUEUE_LEN, sizeof(rx_item_t));
     configASSERT(s_send_mutex && s_rx_mutex && s_od_mutex && s_rx_queue);
-    xTaskCreate(dispatch_task, "co_rx", DISPATCH_TASK_STACK, NULL, DISPATCH_TASK_PRIO, NULL);
+    xTaskCreatePinnedToCore(dispatch_task, "co_rx", DISPATCH_TASK_STACK, NULL, DISPATCH_TASK_PRIO, NULL, CO_APP_TASK_CORE);
 }
 
 /* ---- CO_driver interface ---- */
@@ -333,6 +333,9 @@ CO_ReturnError_t CO_CANmodule_init(CO_CANmodule_t *CANmodule, void *CANptr, CO_C
         .on_rx_done = on_rx_done,
         .on_state_change = on_state_change,
     };
+#if CONFIG_CANDIDATE_CO_CORE >= 0
+    configASSERT(xPortGetCoreID() == CONFIG_CANDIDATE_CO_CORE); /* the TWAI interrupt is allocated on the calling core */
+#endif
     esp_err_t err = twai_new_node_onchip(&cfg, &s_node);
     if (err == ESP_OK) {
         err = twai_node_register_event_callbacks(s_node, &cbs, NULL);

@@ -32,7 +32,7 @@ extern "C" {
 #define CO_CONFIG_SYNC                (0)
 #define CO_CONFIG_TIME                (0)
 #define CO_CONFIG_HB_CONS             (0)
-/* PDO and emergency switches differ per app: <app>/od/co_config_app.h */
+/* PDO and emergency switches differ per app: <app>/config/co_config_app.h */
 #include "co_config_app.h"
 
 #define CO_LITTLE_ENDIAN

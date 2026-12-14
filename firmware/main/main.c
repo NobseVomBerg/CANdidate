@@ -14,6 +14,7 @@
 #include "co_info.h"
 #include "co_store.h"
 #include "fwstate.h"
+#include "modules.h"
 #include "persist.h"
 #include "version.h"
 
@@ -61,6 +62,19 @@ static void confirm_timeout(void *arg)
     }
 }
 
+/* co_app hooks: fault injection and the modules */
+static void on_comm_reset(CO_t *co)
+{
+    app_fault_on_comm_reset(co);
+    modules_on_comm_reset(co);
+}
+
+static void on_1ms(CO_t *co)
+{
+    app_fault_on_1ms(co);
+    modules_on_1ms(co);
+}
+
 void app_main(void)
 {
     static const esp_timer_create_args_t confirm_args = {.callback = confirm_timeout, .name = "confirm"};
@@ -75,9 +89,9 @@ void app_main(void)
     app_led_init();
     app_update_init();
     app_fault_init();
+    modules_init();
 
-    static const co_app_config_t cfg = {
-        .on_init = app_fault_on_comm_reset, .on_1ms = app_fault_on_1ms, .on_running = on_running};
+    static const co_app_config_t cfg = {.on_init = on_comm_reset, .on_1ms = on_1ms, .on_running = on_running};
     ESP_ERROR_CHECK(esp_timer_create(&confirm_args, &confirm_timer));
     ESP_ERROR_CHECK(esp_timer_start_once(confirm_timer, CONFIRM_TIMEOUT_MS * 1000ULL));
     ESP_ERROR_CHECK(co_app_start(&cfg));

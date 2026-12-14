@@ -41,6 +41,7 @@
 #include "OD.h"
 #include "co_selftest.h"
 #include "fwstate.h"
+#include "modules.h"
 #include "persist.h"
 #include "version.h"
 
@@ -183,6 +184,7 @@ static void step_identity(void)
     ok = ok && st_sdo_read_u32(0x2000, 1, &v) == 0 && v == persist_get_hw_variant();
     ok = ok && st_sdo_read_u32(0x2000, 3, &v) == 0 && v == version_running();
     ok = ok && st_sdo_read_u32(0x2000, 4, &v) == 0 && v == 1;
+    ok = ok && st_sdo_read_u32(0x2000, 5, &v) == 0 && v == modules_mask();
     st_report(9, "identity objects", ok, "name=\"%s\" sw=\"%s\" hw=\"%s\"", name, sw, hw);
 }
 

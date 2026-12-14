@@ -14,6 +14,10 @@ PACKAGE = REPO / "bench" / "plugin" / "cob_candidate"
 APPS = ["firmware", "bootloader_app"]
 EDS = {"firmware": "candidate_fw.eds", "bootloader_app": "candidate_bl.eds"}
 FLASH_END = 0x400000  # 4 MB
+SETUPS = od_export.setup_names()
+# Every OD of the repo (tools/od_export.py): its folder and its EDS
+ODS = {app: (f"{app}/od", eds) for app, eds in EDS.items()}
+ODS.update({f"setup_{s}": (f"setups/{s}/od", f"candidate_fw_{s}.eds") for s in SETUPS})
 
 
 def partitions():
@@ -40,6 +44,14 @@ def eds_value(eds_name, key):
     m = re.search(rf"^{key}\s*=\s*(\S+)", device_info, re.M)
     assert m, f"{key} not found in {eds_name}"
     return int(m.group(1), 0)
+
+
+def source_of(od):
+    """(XDD text, modules) an OD is made from: the app's .xdd, for a setup the merge of tools/od_export.py."""
+    if od.startswith("setup_"):
+        return od_export.setup_xdd(od[len("setup_"):])
+    folder, eds = ODS[od]
+    return (REPO / folder / eds.replace(".eds", ".xdd")).read_text(encoding="utf-8"), []
 
 
 # --- partitions ----------------------------------------------------------------------------------------------------
@@ -123,22 +135,95 @@ def test_version_format(app):
     assert all(0 <= int(g) <= 255 for g in m.groups())
 
 
-# --- generated files -----------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("app", APPS)
-def test_od_layout_matches_od_h(app):
-    od = REPO / app / "od"
-    expected = od_export.compute_layout((od / "OD.h").read_text(encoding="utf-8"))
-    m = re.search(r"#define\s+OD_PERSIST_COMM_LAYOUT\s+0x([0-9A-Fa-f]+)U", (od / "od_layout.h").read_text(encoding="utf-8"))
+# --- generated files (every OD: both apps and every setup) ---------------------------------------------------------
+@pytest.mark.parametrize("od", sorted(ODS))
+def test_od_layout_matches_od_h(od):
+    folder = REPO / ODS[od][0]
+    expected = od_export.compute_layout((folder / "OD.h").read_text(encoding="utf-8"))
+    m = re.search(r"#define\s+OD_PERSIST_COMM_LAYOUT\s+0x([0-9A-Fa-f]+)U", (folder / "od_layout.h").read_text(encoding="utf-8"))
     assert m, "OD_PERSIST_COMM_LAYOUT not found in od_layout.h"
-    assert int(m.group(1), 16) == expected, f"{app}/od/od_layout.h is stale: run tools/od_export.py {app}"
+    assert int(m.group(1), 16) == expected, f"{ODS[od][0]}/od_layout.h is stale: run python tools/od_export.py"
 
 
-@pytest.mark.parametrize("app", APPS)
-def test_eds_objects_match_od_h(app):
-    od_h = (REPO / app / "od" / "OD.h").read_text(encoding="utf-8")
+@pytest.mark.parametrize("od", sorted(ODS))
+def test_od_is_made_from_the_current_xdd(od):
+    # OD.c, OD.h and the EDS need CANopenEditor; od_layout.h names the XDD they were made from and its modules
+    text, modules = source_of(od)
+    layout = (REPO / ODS[od][0] / "od_layout.h").read_text(encoding="utf-8")
+    m = re.search(r"#define\s+OD_XDD_CRC\s+0x([0-9A-Fa-f]+)U", layout)
+    assert m, "OD_XDD_CRC not found in od_layout.h"
+    assert int(m.group(1), 16) == od_export.xdd_crc(text), f"{ODS[od][0]} is stale: run python tools/od_export.py"
+    assert re.findall(r"^#define OD_MOD_(\w+) 1$", layout, re.M) == [module.upper() for module in modules]
+
+
+@pytest.mark.parametrize("od", sorted(ODS))
+def test_eds_lists_the_objects_the_xdd_has_in_use(od):
+    eds = (PACKAGE / "eds" / ODS[od][1]).read_text(encoding="utf-8")
+    sections = {s.upper().replace("SUB", "sub")
+                for s in re.findall(r"^\[([0-9A-Fa-f]{4}(?:sub[0-9A-Fa-f]+)?)\]\s*$", eds, re.M)}
+    assert sections == od_export.enabled_entries(source_of(od)[0])
+
+
+@pytest.mark.parametrize("od", sorted(ODS))
+def test_eds_objects_match_od_h(od):
+    od_h = (REPO / ODS[od][0] / "OD.h").read_text(encoding="utf-8")
     in_od = set(re.findall(r"^#define OD_ENTRY_H([0-9A-Fa-f]{4})\s+&OD->list", od_h, re.M))
-    eds = (PACKAGE / "eds" / EDS[app]).read_text(encoding="utf-8")
+    eds = (PACKAGE / "eds" / ODS[od][1]).read_text(encoding="utf-8")
     in_eds = {s.upper() for s in re.findall(r"^\[([0-9A-Fa-f]{4})\]\s*$", eds, re.M)}
     assert in_od, "no OD_ENTRY_Hxxxx found in OD.h"
     assert in_od - in_eds == set(), f"in OD.h, not in the EDS: {sorted(in_od - in_eds)}"
     assert in_eds - in_od == set(), f"in the EDS, not in OD.h: {sorted(in_eds - in_od)}"
+
+
+@pytest.mark.parametrize("od", sorted(ODS))
+def test_od_entries_are_in_index_order(od):
+    # OD_find() of CANopenNode searches OD->list by halves
+    od_h = (REPO / ODS[od][0] / "OD.h").read_text(encoding="utf-8")
+    entries = [int(x, 16) for x in re.findall(r"^#define OD_ENTRY_H([0-9A-Fa-f]{4}) &OD->list", od_h, re.M)]
+    assert entries and entries == sorted(entries)
+
+
+# --- setups (docs/modules/README.md) -------------------------------------------------------------------------------
+def test_every_setup_has_its_generated_files_and_nothing_else_has():
+    folders = {p.name for p in (REPO / "setups").iterdir() if p.is_dir()}
+    eds = {p.name[len("candidate_fw_"):-len(".eds")] for p in (PACKAGE / "eds").glob("candidate_fw_*.eds")}
+    assert folders == set(SETUPS), "setups/<name>/ and setups/<name>.defaults come together"
+    assert eds == set(SETUPS), "candidate_fw_<setup>.eds and setups/<setup>.defaults come together"
+    for setup in SETUPS:
+        for name in ("OD.c", "OD.h", "od_layout.h"):
+            assert (REPO / "setups" / setup / "od" / name).is_file(), f"setups/{setup}/od/{name}: run tools/od_export.py"
+
+
+@pytest.mark.parametrize("setup", SETUPS)
+def test_a_setup_switches_modules_and_sets_no_pins(setup):
+    assert re.fullmatch(r"[a-z][a-z0-9_]*", setup) and setup != "selftest", "setup names: lower case, digits, _"
+    text = (REPO / "setups" / f"{setup}.defaults").read_text(encoding="utf-8")
+    assert "_PIN_" not in text, "pins belong in boards/<name>.defaults"
+    for module in od_export.enabled_modules(text):
+        assert (REPO / "components" / f"mod_{module}").is_dir(), f"CONFIG_CANDIDATE_{module.upper()}_ENABLE: no module"
+
+
+@pytest.mark.parametrize("setup", SETUPS)
+def test_a_setup_eds_has_the_identity_of_the_fw(setup):
+    assert eds_value(f"candidate_fw_{setup}.eds", "VendorNumber") == 0
+    assert eds_value(f"candidate_fw_{setup}.eds", "ProductNumber") == download.PRODUCT_FW
+
+
+def test_flash_all_builds_a_setup_in_its_own_folder():
+    assert flash_all.build_dir("firmware", False, "climate") == REPO / "firmware" / "build_climate"
+    assert flash_all.build_dir("bootloader_app", False, "climate") == REPO / "bootloader_app" / "build"
+    fw = [str(c) for c in flash_all.build_cmd("firmware", "d1mini32", False, "climate")]
+    assert fw[-1] == "build" and fw[fw.index("-B") + 1] == "build_climate"
+    assert "SDKCONFIG=build_climate/sdkconfig" in fw and "SETUP=climate" in fw
+    bl = [str(c) for c in flash_all.build_cmd("bootloader_app", "d1mini32", False, "climate")]
+    assert not any(c.startswith("SETUP=") for c in bl)
+
+
+# --- modules -------------------------------------------------------------------------------------------------------
+def test_module_mask_bits_are_the_module_table():
+    text = (REPO / "docs" / "modules" / "README.md").read_text(encoding="utf-8")
+    table = {m.group(1): int(m.group(2)) for m in re.finditer(r"^\| `(\w+)` \|[^|]*\| (\d+) \|", text, re.M)}
+    assert table and len(set(table.values())) == len(table), "one mask bit per module"
+    header = (REPO / "firmware" / "main" / "modules.h").read_text(encoding="utf-8")
+    for name, bit in re.findall(r"^#define MODULE_BIT_(\w+) \(1UL << (\d+)\)", header, re.M):
+        assert table.get(name.lower()) == int(bit), f"MODULE_BIT_{name}: bit {bit}, module table {table.get(name.lower())}"

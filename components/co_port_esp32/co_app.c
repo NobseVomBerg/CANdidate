@@ -189,7 +189,7 @@ esp_err_t co_app_start(const co_app_config_t *cfg)
     co_selftest_start();
 #endif
 
-    xTaskCreate(mainline_task, "co_main", MAINLINE_STACK, NULL, MAINLINE_PRIO, NULL);
-    xTaskCreate(realtime_task, "co_1ms", REALTIME_STACK, NULL, REALTIME_PRIO, NULL);
+    xTaskCreatePinnedToCore(mainline_task, "co_main", MAINLINE_STACK, NULL, MAINLINE_PRIO, NULL, CO_APP_TASK_CORE);
+    xTaskCreatePinnedToCore(realtime_task, "co_1ms", REALTIME_STACK, NULL, REALTIME_PRIO, NULL, CO_APP_TASK_CORE);
     return ESP_OK;
 }

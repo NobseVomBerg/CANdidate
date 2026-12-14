@@ -23,11 +23,12 @@ Four version numbers, all `major.minor.patch`.
 - When to raise:
   - **patch:** a fix; behaviour on the bus and the OD are unchanged
   - **minor:** new or changed behaviour, OD or EDS; raise it together with the
-    EDS file revision
+    EDS file version (`fileVersion` of the app's `.xdd`, which CANopenEditor
+    writes to `FileVersion`; it keeps `FileRevision` at 1)
   - **major:** an update path breaks (new flash layout, incompatible
     persistence schema, changed download protocol)
 - Raise the number in the same commit as the change. Two different images
-  never carry the same version.
+  of the same board and setup never carry the same version.
 
 ## Project version (tags)
 
@@ -39,6 +40,8 @@ Four version numbers, all `major.minor.patch`.
   release, so a node can be updated without a toolchain. An image contains the
   pins of its board, so the file name carries version and board:
   `candidate_fw_<version>_<board>.bin`, `candidate_bl_<version>_<board>.bin`.
+  The FW of a setup is a variant of the same version, like a board, and adds
+  the setup: `candidate_fw_<version>_<board>_<setup>.bin`.
 
 ## Planned numbers
 
@@ -52,6 +55,7 @@ Four version numbers, all `major.minor.patch`.
 | M6 block D (app rollback) | 0.6.0 | 0.4.0 | 0.5.0 |
 | M9 part 1 (second FW slot) | 0.7.0 | 0.5.0 | 0.6.0 |
 | M5 done (Bench integration, all system tests green) | 1.0.0 | 1.0.0 | 1.0.0 |
+| M7 steps 1–5 (setups, module mask, CANopen on core 1) | – | 1.0.0 | 1.1.0 |
 
 The table is a guide: the rules above decide, and a number is never reused.
 

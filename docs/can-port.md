@@ -18,7 +18,10 @@ port with its task and locking model is in
   valid until `on_tx_done`, which is also called for a failed frame.
 - Measured in M1: no frame is lost while NVS is written (200 of 200).
 - Tasks: mainline (`CO_process`, 1 ms tick source), realtime 1 ms
-  (SYNC/RPDO/TPDO), RX dispatch.
+  (SYNC/RPDO/TPDO), RX dispatch, all on core `CONFIG_CANDIDATE_CO_CORE`: 1 in
+  the FW (M7), no affinity in the BL, which keeps its image. The mainline task
+  creates the TWAI node in every communication reset, so the TWAI interrupt
+  runs on that core too (asserted in `CO_CANmodule_init`).
 - Bus-off: the driver starts the recovery at once. The stack is told about
   the bus-off only when the node is active again, because no frame can leave
   before: EMCY 0x8140, then EMCY 0x0000. The communication error switches the

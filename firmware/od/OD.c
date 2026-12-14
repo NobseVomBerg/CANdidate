@@ -89,11 +89,12 @@ OD_ATTR_RAM OD_RAM_t OD_RAM = {
     .x1F56_programSoftwareIdentification_sub0 = 0x01,
     .x1F56_programSoftwareIdentification = {0x00000000},
     .x2000_deviceInfo = {
-        .highestSub_indexSupported = 0x04,
+        .highestSub_indexSupported = 0x05,
         .hardwareVariant = 0x0000,
         .BLVersion = 0x00000000,
         .FWVersion = 0x00000000,
-        .runningApp = 0x01
+        .runningApp = 0x01,
+        .moduleMask = 0x00000000
     },
     .x2100_faultInjection = {
         .highestSub_indexSupported = 0x04,
@@ -131,7 +132,7 @@ typedef struct {
     OD_obj_record_t o_1A00_TPDOMappingParameter[9];
     OD_obj_array_t o_1F51_programControl;
     OD_obj_array_t o_1F56_programSoftwareIdentification;
-    OD_obj_record_t o_2000_deviceInfo[5];
+    OD_obj_record_t o_2000_deviceInfo[6];
     OD_obj_record_t o_2100_faultInjection[5];
     OD_obj_array_t o_6200_writeOutput8_bit;
 } ODObjs_t;
@@ -475,6 +476,12 @@ static CO_PROGMEM ODObjs_t ODObjs = {
             .subIndex = 4,
             .attribute = ODA_SDO_R,
             .dataLength = 1
+        },
+        {
+            .dataOrig = &OD_RAM.x2000_deviceInfo.moduleMask,
+            .subIndex = 5,
+            .attribute = ODA_SDO_R | ODA_MB,
+            .dataLength = 4
         }
     },
     .o_2100_faultInjection = {
@@ -543,7 +550,7 @@ static OD_ATTR_OD OD_entry_t ODList[] = {
     {0x1A00, 0x09, ODT_REC, &ODObjs.o_1A00_TPDOMappingParameter, NULL},
     {0x1F51, 0x02, ODT_ARR, &ODObjs.o_1F51_programControl, NULL},
     {0x1F56, 0x02, ODT_ARR, &ODObjs.o_1F56_programSoftwareIdentification, NULL},
-    {0x2000, 0x05, ODT_REC, &ODObjs.o_2000_deviceInfo, NULL},
+    {0x2000, 0x06, ODT_REC, &ODObjs.o_2000_deviceInfo, NULL},
     {0x2100, 0x05, ODT_REC, &ODObjs.o_2100_faultInjection, NULL},
     {0x6200, 0x02, ODT_ARR, &ODObjs.o_6200_writeOutput8_bit, NULL},
     {0x0000, 0x00, 0, NULL, NULL}

@@ -15,20 +15,39 @@ default build has none and stays the reference node of M1 to M6. Planned in
 - **FW only:** the BL never takes a module; it stays the small CAN rescue app.
 - **Pins** come from the board profile like every other pin
   ([hardware.md](../hardware.md)); a module adds its own symbols.
-- **Setups:** `setups/<name>.defaults` switches modules on and sets their
-  options, but no pins. Build with `-D BOARD=<board> -D SETUP=<name>` in a
-  build folder of its own (`build_<setup>`, own `sdkconfig`);
-  `flash_all.py --setup <name>` does the same.
-- **Hooks:** `firmware/main/modules.c` calls `mod_<name>_init()` and the other
-  hooks (NMT state, reset communication) of each enabled module, one
-  `#if CONFIG_CANDIDATE_<MOD>_ENABLE` block per module.
-- **OD per setup:** `tools/od_export.py firmware --setup <name>` merges the
-  base `firmware/od/candidate_fw.xdd` with the fragments of the setup and
-  writes `setups/<name>/od/` (`OD.c`, `OD.h`, `od_layout.h`) and
+- **Setups:** `setups/<name>.defaults` switches modules on
+  (`CONFIG_CANDIDATE_<MOD>_ENABLE=y`, one line each) and sets their options,
+  but no pins; a module option never ends in `_ENABLE`. Names: lower case,
+  digits, `_`, not `selftest`. Build in `firmware/` with
+  `idf.py -B build_<setup> -D SDKCONFIG=build_<setup>/sdkconfig -D BOARD=<board> -D SETUP=<setup> build`;
+  `cmake/candidate.cmake` refuses another folder or sdkconfig, because an
+  sdkconfig keeps its values. `flash_all.py --setup <name>` does the same.
+  `setups/empty.defaults` has no module: it proves the setup path.
+- **Hooks:** `firmware/main/modules.c` calls the hooks of each enabled module,
+  one `#if CONFIG_CANDIDATE_<MOD>_ENABLE` block per module and hook:
+  `modules_init()` before the stack starts (OD extensions, the module's task),
+  `modules_on_comm_reset()` after every communication reset (OD locked), the
+  NMT state callback (mainline task) and `modules_on_1ms()` (1 ms task, OD
+  locked). A module that measures runs its own task instead. Each block also
+  checks `OD_MOD_<MOD>` of `od_layout.h`, so a build whose OD does not fit its
+  modules stops.
+- **OD per setup:** `tools/od_export.py firmware` writes the reference OD and
+  the OD of every setup (`--setup <name>`: one setup). It merges the base
+  `firmware/od/candidate_fw.xdd` with the fragment of each module of the setup
+  and writes `setups/<name>/od/` (`OD.c`, `OD.h`, `od_layout.h`) and
   `bench/plugin/cob_candidate/eds/candidate_fw_<name>.eds`. Generated files
-  are committed, as today.
+  are committed; `od_layout.h` names the XDD they came from (`OD_XDD_CRC`) and
+  the modules (`OD_MOD_<MOD>`), and the host tests compare both.
+- **Fragment:** `components/mod_<name>/od/<name>.xdd`, an XDD of CANopenEditor
+  that holds only the module's objects, each complete: data type (record,
+  array), parameters, object list entry. Header, identity and the rest come
+  from the base. A fragment may replace an object the base has disabled
+  (TPDO2: copy it from the base, drop `CO_disabled`); an object in use in the
+  base or in two fragments, or a disabled one in a fragment, stops the export.
 - **Module mask:** 0x2000:05 (u32, read only), one bit per module of the
-  build. Plugin and system tests read it and skip what is missing.
+  build; the bit is the column below and `MODULE_BIT_<MOD>` in
+  `firmware/main/modules.h` (the host tests compare both). Plugin and system
+  tests read it and skip what is missing.
 - **EDS on the device:** the FW embeds the EDS of its setup and serves it in
   0x1021 (store EDS); 0x1022 tells its format (0 = ASCII). The EDS is the
   description of the build, not its current values.

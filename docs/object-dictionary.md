@@ -10,8 +10,9 @@ Two ODs: `bootloader_app/od/candidate_bl.xdd` and `firmware/od/candidate_fw.xdd`
 - `python tools/od_export.py <app>` runs the editor's CLI (`EDSSharp.exe`,
   path in `CANOPENEDITOR_CLI`) and writes `OD.c` / `OD.h` next to the `.xdd`
   with `od_layout.h`, and the EDS into the Bench plugin package
-  (`bench/plugin/cob_candidate/eds/`). Generated files are committed and never
-  edited by hand.
+  (`bench/plugin/cob_candidate/eds/`); for the FW also the OD of every setup
+  ([modules/README.md](modules/README.md)). Generated files are committed and
+  never edited by hand.
 - Unused objects of the DS301 profile stay in the `.xdd` with the editor's
   disabled flag.
 
@@ -85,6 +86,7 @@ module; CiA 302-3 itself was not available.
 | 02 | BL version | u32 (revision coding) |
 | 03 | FW version | u32, 0 if no valid FW |
 | 04 | Running app | u8: 1 = FW, 2 = BL |
+| 05 | Module mask | u32, FW only: one bit per module of the build ([modules/README.md](modules/README.md)), 0 without modules |
 
 ### 0x1010 / 0x1011 Store and restore (u32, sub 01 only)
 

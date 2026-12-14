@@ -59,7 +59,7 @@ labels, so the `.xdd` is edited directly.
 ## Self test (added steps, all through raw frames in loopback)
 
 - Identity: 0x1000, 0x1018:02, 0x1008 (segmented SDO upload), 0x100A,
-  0x2000:01 / :03 / :04 match their sources.
+  0x2000:01 / :03 / :04 match their sources, 0x2000:05 the module mask (M7).
 - LED: SDO write and RPDO1 change the LED state and read back; the state is in
   persistence after 2.5 s and restored after a restart.
 - LSS: switch state global, inquire node-ID, configure node-ID 0x12 + store +

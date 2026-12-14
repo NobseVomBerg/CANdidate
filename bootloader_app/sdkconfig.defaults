@@ -1,1 +1,4 @@
 # App-specific options. Shared ones: cmake/common.defaults, board pins: boards/<name>.defaults
+
+# The CANopen tasks of the BL keep no core affinity (docs/can-port.md): its image stays as it was
+CONFIG_CANDIDATE_CO_CORE=-1

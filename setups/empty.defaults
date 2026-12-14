@@ -1,0 +1,2 @@
+# Setup without modules (docs/modules/README.md). It proves the setup path: its OD is the reference OD, and its FW
+# image equals the reference image apart from the build date and the ELF hash.

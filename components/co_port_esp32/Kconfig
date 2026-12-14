@@ -1,0 +1,14 @@
+menu "CANdidate CANopen"
+
+    config CANDIDATE_CO_CORE
+        int "Core of the CANopen tasks, -1 for no core affinity"
+        range -1 0 if FREERTOS_UNICORE
+        range -1 1
+        default 0 if FREERTOS_UNICORE
+        default 1
+        help
+            The CANopen tasks (mainline, 1 ms, RX dispatch) are pinned to this core. The mainline task creates
+            the TWAI node, so the TWAI interrupt runs there too. The FW uses core 1 (docs/can-port.md); the BL
+            sets -1 in its sdkconfig.defaults, so its image stays as it was.
+
+endmenu

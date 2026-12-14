@@ -53,9 +53,11 @@ One `partitions.csv` in the repo root, used by both apps.
   their offsets.
 - Not a partition: the self-test copy of the FW image at 0x3A0000 (up to
   0x60000 bytes), written by `flash_all.py --selftest`.
-- The build's size check compares every app with the smallest app partition
-  (`factory`, 512 kB), also the FW that lives in a 1.5 MB slot. Modules will
-  outgrow that: M7 checks the FW against its own slot.
+- The build checks each app image against its own partition: the BL against
+  `factory` (512 kB), the FW against `ota_0` (1.5 MB, the size of both
+  slots). `components/candidate_common/project_include.cmake` replaces the IDF
+  check, which compares every app with the smallest app partition and only
+  warns while one of them is large enough (M7).
 - The IDF bootloader with the recovery and rollback options is 0x6b60 of
   0x7000 bytes (4 % free). If an IDF update makes it grow, lower `CONFIG_BOOTLOADER_LOG_LEVEL`.
 
@@ -104,14 +106,16 @@ NVS kept. Details: [boot-update.md](boot-update.md).
   1000, 800, 500, 250, 125, 50, 20 kbit/s. 10 kbit/s is rejected
   ("bitrate can't achieve"); the LSS bit rate check refuses it.
 
-## 9. Optional modules (planned, M7 to M9)
+## 9. Optional modules (M7 to M9)
 
 - Sensors, displays, WiFi and the like are modules: one component
   `components/mod_<name>/` each, switched on by a setup file
   `setups/<name>.defaults`. The default build has none and stays the
-  reference node. Rules and list: [modules/README.md](modules/README.md).
+  reference node. A setup builds in a folder of its own with the OD made for
+  it. Rules and list: [modules/README.md](modules/README.md).
 - Only the FW takes modules; the BL stays the small CAN rescue app.
 - Each setup gets its own OD and EDS (base XDD plus module fragments);
   0x2000:05 lists the modules of a build, 0x1021 carries its EDS.
-- Shared buses (I2C, SPI) belong to `candidate_common`. The CANopen tasks run
-  on core 1, module tasks below their priority, WiFi on core 0.
+- Shared buses (I2C, SPI) belong to `candidate_common`. The CANopen tasks of
+  the FW run on core 1 ([can-port.md](can-port.md)), module tasks below their
+  priority, WiFi on core 0.

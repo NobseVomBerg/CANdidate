@@ -10,10 +10,10 @@ a task needs; `docs/architecture.md` first.
 - `components/co_port_esp32/` — CANopenNode driver on `esp_twai`, tasks, LSS
 - `components/candidate_common/` — board profile, persistence (NVS), versions
 - `components/mod_<name>/` — optional modules (sensor, display, WiFi …), FW only (from M7)
-- `bootloader_app/` — BL app (`factory`): `main/`, `od/`
-- `firmware/` — FW app (`ota_0` / `ota_1`): `main/`, `od/`
+- `bootloader_app/` — BL app (`factory`): `main/`, `od/`, `config/` (stack switches)
+- `firmware/` — FW app (`ota_0` / `ota_1`): `main/`, `od/`, `config/` (stack switches)
 - `boards/` — one `<name>.defaults` per board
-- `setups/` — one `<name>.defaults` per setup: the modules a build contains (from M7)
+- `setups/` — one `<name>.defaults` per setup: the modules a build contains; `<name>/od/` its generated OD (from M7)
 - `partitions.csv` — shared flash layout
 - `tools/` — `flash_all.py`, `update.py`, `nanobot-skills/`
 - `tests/` — host tests (pytest), see `docs/testing.md`
@@ -36,9 +36,11 @@ idf.py -p <port> flash
 # self test without transceiver (own build folder and sdkconfig):
 idf.py -B build_selftest -D SDKCONFIG=build_selftest/sdkconfig -D CANDIDATE_SELFTEST=1 build
 idf.py -B build_selftest -D SDKCONFIG=build_selftest/sdkconfig -p <port> flash
+# FW of a setup (firmware/ only; own build folder and sdkconfig, enforced):
+idf.py -B build_<setup> -D SDKCONFIG=build_<setup>/sdkconfig -D BOARD=d1mini32 -D SETUP=<setup> build
 python ../tools/serial_log.py <port> 30   # reset the board, print its log (no TTY needed)
-python ../tools/od_export.py firmware     # after editing firmware/od/*.xdd
-python tools/flash_all.py --port <p> [--selftest] [--boot fw|bl] [--erase] [--no-build] [--fctry <file>]   # build + flash both apps
+python ../tools/od_export.py firmware     # after editing firmware/od/*.xdd or a module fragment: reference + every setup
+python tools/flash_all.py --port <p> [--selftest | --setup <name>] [--boot fw|bl] [--erase] [--no-build] [--fctry <file>]   # build + flash both apps
 python tools/make_fctry.py --hw-variant <n> --serial <n>   # factory data image build/fctry.bin
 python tools/update.py --interface ixxat --channel 0 --node 0x10 <image.bin>   # needs the adapter: disconnect the Bench first
 python -m pytest tests bench/plugin/tests   # host tests: plain Python, no IDF environment, no board

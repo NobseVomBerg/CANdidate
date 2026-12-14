@@ -1,6 +1,7 @@
 """Build and flash both apps (bootloader app and firmware) to one board.
 
-Usage: python tools/flash_all.py --port COM9 [--selftest] [--boot fw|bl] [--no-build] [--erase] [--fctry <file>]
+Usage: python tools/flash_all.py --port COM9 [--selftest | --setup <name>] [--boot fw|bl] [--no-build] [--erase]
+       [--fctry <file>]
 
 Flash layout (partitions.csv): IDF bootloader 0x1000, partition table 0x8000, bootloader app (factory) 0x10000,
 firmware (ota_0) 0x90000; the first sector of the second FW slot (ota_1, 0x210000) is erased, so no older FW there
@@ -10,6 +11,8 @@ the source of the self-test download. --fctry <file> (from tools/make_fctry.py) 
 so the board starts in the bootloader app; with --boot fw (default) ota_0 is selected, so it starts the firmware.
 Run it in the activated ESP-IDF environment.
 --selftest builds and flashes the self-test variants (build_selftest) of both apps.
+--setup <name> builds and flashes the FW of setups/<name>.defaults (firmware/build_<name>) with the normal BL; a
+setup is FW only (docs/modules/README.md) and does not go together with --selftest.
 """
 
 import argparse
@@ -35,19 +38,28 @@ def run(cmd, cwd=None):
     subprocess.run([str(c) for c in cmd], cwd=cwd, check=True)
 
 
-def build_dir(app: str, selftest: bool) -> Path:
+def build_dir(app: str, selftest: bool, setup: str = "") -> Path:
+    """build, build_selftest, or build_<setup> for the FW of a setup; the BL never takes a setup."""
+    if setup and app == "firmware":
+        return ROOT / app / f"build_{setup}"
     return ROOT / app / ("build_selftest" if selftest else "build")
 
 
-def build(app: str, board: str, selftest: bool) -> None:
+def build_cmd(app: str, board: str, selftest: bool, setup: str = "") -> list:
     cmd = [sys.executable, IDF_PATH / "tools" / "idf.py", "-D", f"BOARD={board}"]
     if selftest:
         cmd += ["-B", "build_selftest", "-D", "SDKCONFIG=build_selftest/sdkconfig", "-D", "CANDIDATE_SELFTEST=1"]
-    run(cmd + ["build"], cwd=ROOT / app)
+    elif setup and app == "firmware":
+        cmd += ["-B", f"build_{setup}", "-D", f"SDKCONFIG=build_{setup}/sdkconfig", "-D", f"SETUP={setup}"]
+    return cmd + ["build"]
 
 
-def flasher_args(app: str, selftest: bool) -> dict:
-    with open(build_dir(app, selftest) / "flasher_args.json", encoding="utf-8") as f:
+def build(app: str, board: str, selftest: bool, setup: str = "") -> None:
+    run(build_cmd(app, board, selftest, setup), cwd=ROOT / app)
+
+
+def flasher_args(app: str, selftest: bool, setup: str = "") -> dict:
+    with open(build_dir(app, selftest, setup) / "flasher_args.json", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -56,6 +68,7 @@ def main() -> int:
     ap.add_argument("--port", required=True)
     ap.add_argument("--board", default="d1mini32")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--setup", default="", help="FW of setups/<name>.defaults, built in firmware/build_<name>")
     ap.add_argument("--boot", choices=["fw", "bl"], default="fw")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--erase", action="store_true", help="erase the whole flash first (also NVS)")
@@ -67,6 +80,14 @@ def main() -> int:
         print("IDF_PATH is not set: run this in the activated ESP-IDF environment", file=sys.stderr)
         return 1
 
+    if args.setup:
+        if args.selftest:
+            print("--setup and --selftest do not go together: the self test runs the reference build", file=sys.stderr)
+            return 1
+        if not (ROOT / "setups" / f"{args.setup}.defaults").is_file():
+            print(f"setups/{args.setup}.defaults does not exist", file=sys.stderr)
+            return 1
+
     if args.fctry is not None:
         if not args.fctry.is_file():
             print(f"{args.fctry}: no such file", file=sys.stderr)
@@ -77,12 +98,12 @@ def main() -> int:
 
     if not args.no_build:
         build("bootloader_app", args.board, args.selftest)
-        build("firmware", args.board, args.selftest)
+        build("firmware", args.board, args.selftest, args.setup)
 
     bl_dir = build_dir("bootloader_app", args.selftest)
-    fw_dir = build_dir("firmware", args.selftest)
+    fw_dir = build_dir("firmware", args.selftest, args.setup)
     bl_args = flasher_args("bootloader_app", args.selftest)
-    fw_args = flasher_args("firmware", args.selftest)
+    fw_args = flasher_args("firmware", args.selftest, args.setup)
 
     settings = bl_args["flash_settings"]
     files = {int(off, 16): bl_dir / name for off, name in bl_args["flash_files"].items()}

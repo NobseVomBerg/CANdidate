@@ -31,25 +31,29 @@ in [modules/README.md](../modules/README.md).
 | `tools/flash_all.py` | `--setup <name>`, build folder `build_<setup>` |
 | `components/candidate_common/bus_i2c.c/.h` | one I2C master bus; pins `CANDIDATE_PIN_I2C_SDA/SCL` |
 | `components/co_port_esp32/co_app.c` | tasks pinned to `CANDIDATE_CO_CORE` (default 1) |
+| `components/co_port_esp32/Kconfig` | `CANDIDATE_CO_CORE`: FW 1, BL -1 |
 | `firmware/main/modules.c/.h` | hooks of the enabled modules |
 | `firmware/od/candidate_fw.xdd` | 0x2000:05 module mask, 0x1021, 0x1022 |
 | `components/mod_climate/` | BMP085 driver (chip chosen in Kconfig), task, `od/climate.xdd` |
 | `docs/modules/climate.md` | made from the template |
 | `docs/modules/_template.md` | adjusted: fragment, setup, mask bit, test range |
 | `.github/workflows/build.yml` | one build per setup |
+| `components/candidate_common/project_include.cmake` | size check of each app against its own partition |
+| `<app>/config/co_config_app.h` | moved from `<app>/od/`: a setup's OD folder holds generated files only |
+| `setups/empty.defaults` | setup without modules: proves the setup path |
 
 ## Steps
 
 1. Setup mechanism with an empty setup. The default build must not change
-   (same OD, same EDS, same image apart from the build date).
+   (same OD, same EDS, same image apart from the build date). **Done.**
 2. Size check: today every app is checked against `factory` (512 kB,
    [architecture.md](../architecture.md) §3). Point the FW's check at its own
-   slot, so a FW with modules may grow past 512 kB.
-3. 0x2000:05 and `modules.c`; FW minor version up (new OD object).
-4. `od_export.py --setup`: merge, generate, commit the generated files.
+   slot, so a FW with modules may grow past 512 kB. **Done.**
+3. 0x2000:05 and `modules.c`; FW minor version up (new OD object). **Done:** FW 1.1.0.
+4. `od_export.py --setup`: merge, generate, commit the generated files. **Done.**
 5. CANopen tasks on core 1. The TWAI driver is installed from a task on core
    1, so its interrupt runs there too. Heartbeat timing unchanged (TC9113,
-   `trace_timing` of the Bench).
+   `trace_timing` of the Bench). **Done** (FW; the BL keeps its tasks unpinned).
 6. `bus_i2c`, then `mod_climate` with the BMP085 driver: temperature in
    0x6401:01 (0.01 °C), air pressure in 0x6402:01 (Pa, the 32-bit analog
    input of CiA 401), both in TPDO2, period in 0x2200:02, status in

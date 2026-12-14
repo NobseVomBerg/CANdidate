@@ -22,9 +22,10 @@ the Kconfig symbols below through `components/candidate_common/board.h`.
   `cmake/candidate.cmake` appends the board file to `SDKCONFIG_DEFAULTS`.
   Default board: `d1mini32`.
 - `sdkconfig` in each app folder is generated (not in git) and keeps the
-  values it already has: a changed board file or another `BOARD` does not
-  reach it. After such a change delete `bootloader_app/sdkconfig` and
-  `firmware/sdkconfig` (self test: `build_selftest/sdkconfig`) before building.
+  values it already has: a changed board or setup file or another `BOARD` does
+  not reach it. After such a change delete `bootloader_app/sdkconfig` and
+  `firmware/sdkconfig` (self test: `build_selftest/sdkconfig`, setup:
+  `build_<setup>/sdkconfig`) before building.
 - A module that needs pins (see [modules/](modules/)) adds its own symbols the
   same way and lists them in its module file.
 
