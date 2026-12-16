@@ -35,11 +35,13 @@ class CandidatePlugin(BenchPlugin):
 
     def object_fields(self, symbols) -> dict[str, list[Field]]:
         # The command objects read as names (symbols/candidate.h): the panels offer "stop",
-        # "start", "save", "load" in a dropdown. No flows with buttons: those land in the
+        # "start", "save", "load" in a dropdown, the display its page and status. No flows with buttons: those land in the
         # bench's addressing box, and switching the app or restoring defaults is no addressing.
         return {"0x1F51:01": [Field(table="eProgramControl")],
                 "0x1010:01": [Field(table="eStoreParameters")],
-                "0x1011:01": [Field(table="eRestoreParameters")]}
+                "0x1011:01": [Field(table="eRestoreParameters")],
+                "0x2400:01": [Field(table="eDisplayPage")],
+                "0x2400:07": [Field(table="eDisplayStatus")]}
 
     def testcase_dirs(self) -> list[Path]:
         return [HERE / "testcases"]

@@ -1,5 +1,7 @@
 name: CANdidate FW
-match: {eds: "candidate_fw.eds"}
+# the reference build and every setup (candidate_fw_<setup>.eds): one FW, the modules a
+# setup adds come as boxes of their own, shown where the module mask says the build has them
+match: {eds: "candidate_fw*.eds"}
 
 groups:
   - title: LED
@@ -12,6 +14,7 @@ groups:
       - {label: BL version,   obj: "0x2000:02", base: hex}
       - {label: FW version,   obj: "0x2000:03", base: hex}
       - {label: Running app,  obj: "0x2000:04"}
+      - {label: Module mask,  obj: "0x2000:05", base: hex}
 
   - title: Program
     fields:
@@ -22,6 +25,22 @@ groups:
     fields:
       - {label: Store parameters, obj: "0x1010:01", widget: enum, rw: true}
       - {label: "Restore defaults (from the next reset)", obj: "0x1011:01", widget: enum, rw: true}
+
+  # module bit 2 (docs/modules/display.md); the lines are text, read here only: the bench
+  # writes numbers into an object, not characters. Folded at first: a page-wide read decides
+  # the boxes before the module mask has answered, and on a build without the display an open
+  # box would fill the log with aborts the first time
+  - title: Display
+    when: {obj: "0x2000:05", bit: 2}
+    collapsed: true
+    fields:
+      - {label: Page,       obj: "0x2400:01", widget: enum, rw: true}
+      - {label: Line 1,     obj: "0x2400:02"}
+      - {label: Line 2,     obj: "0x2400:03"}
+      - {label: Line 3,     obj: "0x2400:04"}
+      - {label: Line 4,     obj: "0x2400:05"}
+      - {label: Brightness, obj: "0x2400:06", unit: "%", rw: true}
+      - {label: Status,     obj: "0x2400:07", widget: enum}
 
   - title: Fault injection
     collapsed: true

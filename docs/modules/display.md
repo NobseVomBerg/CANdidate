@@ -31,13 +31,15 @@ cases:** TC94xx (Bench session)
 | CLK, MISO, MOSI | IO18 (D5), IO19 (D6), IO23 (D7) | MISO only for 0x2400:07 |
 | CS, D/C | IO5 (D8), IO13 (TCK) | TCK: inner row, the pin below 3V3 |
 | Lite | IO4 | outer row; optional, open = full brightness |
-| CCS | 3V3 | holds the card slot deselected |
-| RST, 3Vo, Y+, X+, Y−, X−, IM0–IM3, CD | – | the breakout resets the panel at power-on |
+| CCS | 3Vo of the breakout (short jumper) | holds the card slot deselected |
+| RST, Y+, X+, Y−, X−, IM0–IM3, CD | – | the breakout resets the panel at power-on |
 
 - **SPI mode:** close the solder jumpers IM1, IM2 and IM3 on the back
   (IM = 1110). Open, the panel stays in 8-bit parallel mode: no picture and
   0x2400:07 = 1. Wires from the pins IM1, IM2, IM3 to 3Vo do the same.
 - **No SD card in the slot:** it shares CLK, MOSI and MISO with the panel.
+
+![Wiring of the d1mini32 with the Adafruit 2.4" TFT breakout, seen from its back](../../data/20261015%20ESP32%20MiniBoards%20diymore/Wiring%20ESP32%20Mini%20and%20Adafruit%202.4%20TFT.svg)
 
 ## Object dictionary
 

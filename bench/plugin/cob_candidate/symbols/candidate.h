@@ -19,3 +19,16 @@ typedef enum eStoreParameters {
 typedef enum eRestoreParameters {
     load = 0x64616F6C,  //!< "load": defaults from the next reset on
 } eRestoreParameters;
+
+/// Display page 0x2400:01 (module display, docs/modules/display.md)
+typedef enum eDisplayPage {
+    status_page = 0,  //!< the status of the node
+    text_page = 1,    //!< the four lines 0x2400:02 to :05
+} eDisplayPage;
+
+/// Display status 0x2400:07
+typedef enum eDisplayStatus {
+    answered = 0,      //!< the panel answered at the start
+    no_answer = 1,     //!< no answer, or not yet: the panel is read about 0.3 s after the start
+    start_failed = 2,  //!< the module could not start
+} eDisplayStatus;

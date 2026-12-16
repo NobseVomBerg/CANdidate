@@ -28,11 +28,16 @@ from .image import FW_PROJECT, MAX_SIZE, read_image, version_code, whole_image_f
 FW_VERSION = "1.2.0"
 BL_VERSION = "1.0.0"
 
-#: objects only one of the two apps has (docs/object-dictionary.md)
-_FW_ONLY = {0x6200, 0x2100}
+#: objects only the bootloader has (docs/object-dictionary.md). The FW has everything past
+#: device info besides — fault injection, the LED, the modules of a setup — and the module
+#: mask 0x2000:05; the bootloader has 0x2000:01 to :04 and nothing above. The module mask
+#: itself is left to the EDS the device was made from: the FW sets it from its build, and a
+#: setup's EDS is that build.
 _BL_ONLY = {0x1F50, 0x1F57}
+_FW_FROM = 0x2100
 
 _NO_OBJECT = "0x06020000 object does not exist"
+_NO_SUB = "0x06090011 sub-index does not exist"
 _DEVICE_STATE = "0x08000022 data cannot be transferred or stored because of the device state"
 _BAD_IMAGE = "0x08000020 data cannot be transferred or stored"
 _FLASH_FAILED = "0x06060000 access failed due to a hardware error"
@@ -95,16 +100,21 @@ class CandidateDemo(DemoHook):
         bus.queue_raw(0x700 + node, b"\x00")
 
     @staticmethod
-    def _refused(n: _Node, index: int) -> bool:
-        return (n.app == "bl" and index in _FW_ONLY) or (n.app == "fw" and index in _BL_ONLY)
+    def _refused(n: _Node, index: int, sub: int) -> SdoResult | None:
+        """The abort for an object the running app does not have, or None."""
+        if n.app == "bl" and (index, sub) == (0x2000, 5):
+            return _no(_NO_SUB)
+        if (n.app == "bl" and index >= _FW_FROM) or (n.app == "fw" and index in _BL_ONLY):
+            return _no(_NO_OBJECT)
+        return None
 
     def on_sdo_read(self, bus, node, index, sub):
         n = self._node(bus, node)
         if n is None:
             return None
         idx, s = int(index, 16), int(sub or "0", 16)
-        if self._refused(n, idx):
-            return _no(_NO_OBJECT)
+        if (refused := self._refused(n, idx, s)) is not None:
+            return refused
         fw = n.app == "fw"
         version = n.fw_version if fw else BL_VERSION
         answers = {
@@ -133,8 +143,8 @@ class CandidateDemo(DemoHook):
         if n is None:
             return None
         idx, s = int(index, 16), int(sub or "0", 16)
-        if self._refused(n, idx):
-            return _no(_NO_OBJECT)
+        if (refused := self._refused(n, idx, s)) is not None:
+            return refused
         if (idx, s) == (0x6200, 1):
             n.led = int(value, 16) & 0x01
             return _ok(value)
@@ -166,8 +176,8 @@ class CandidateDemo(DemoHook):
         if n is None:
             return None
         idx, s = int(index, 16), int(sub or "0", 16)
-        if self._refused(n, idx):
-            return _no(_NO_OBJECT)
+        if (refused := self._refused(n, idx, s)) is not None:
+            return refused
         if (idx, s) != (0x1F50, 1):
             return None
         info = read_image(data)

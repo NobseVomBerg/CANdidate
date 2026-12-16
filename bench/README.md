@@ -26,8 +26,8 @@ list of the bootloader, whose EDS has a domain object without a default, can be 
 |---|---|---|
 | EDS rows | `plugin.py` `seed_eds` | FW and BL, one identity each, no `when` |
 | EDS files | `cob_candidate/eds/` | generated from the `.xdd` files by `tools/od_export.py`; not edited by hand |
-| Object panels | `cob_candidate/panels/` | LED, device info, program, store / restore, fault injection; BL: flash status |
-| Named values | `cob_candidate/symbols/candidate.h`, `plugin.py` `object_fields` | program control stop / start / reset / clear, store "save", restore "load": the panels offer them in a dropdown. No flows: the bench lists flow buttons in its addressing box |
+| Object panels | `cob_candidate/panels/` | LED, device info with the module mask, program, store / restore, fault injection; a display box where bit 2 of the module mask is set (the lines read only: the bench writes no characters yet). One FW panel for every setup (`candidate_fw*.eds`). BL: flash status |
+| Named values | `cob_candidate/symbols/candidate.h`, `plugin.py` `object_fields` | program control stop / start / reset / clear, store "save", restore "load", display page and status: the panels offer them in a dropdown. No flows: the bench lists flow buttons in its addressing box |
 | System tests | `cob_candidate/testcases/` | TC9101–TC9164, see below |
 | Firmware list | `describe_firmware` | claims `candidate_fw` images up to 1.5 MB (one FW slot); BL images are not claimed |
 | Download | `swdl.py` | the sequence of `download.py` through the bench's bus |

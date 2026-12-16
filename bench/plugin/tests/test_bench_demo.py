@@ -264,3 +264,31 @@ def test_wait_app_waits_for_the_product_code_of_the_app(bench):
 ])
 def test_wait_app_says_what_is_wrong_with_it(val, error):
     assert error in (WaitAppStep().validate(val) or "")
+
+
+def test_the_module_mask_is_the_fws_and_the_bootloader_has_none(bench):
+    assert bench.bus.sdo_read(3, "0x2000", "05").value == "0x00000000"   # the reference build
+    res = bench.bus.sdo_read(1, "0x2000", "05")                            # a bootloader
+    assert not res.ok and res.abort.startswith("0x06090011"), res
+    for index, sub in (("0x2400", "01"), ("0x2100", "01"), ("0x6200", "01")):
+        res = bench.bus.sdo_read(1, index, sub)
+        assert not res.ok and res.abort.startswith("0x06020000"), (index, sub, res)
+
+
+def test_the_fw_panel_takes_every_setup_and_shows_the_display_where_the_build_has_it():
+    panels = {p.name: p for p in load_panels(CandidatePlugin().object_panels())}
+    fw = panels["CANdidate FW"]
+    for eds in ("candidate_fw.eds", "candidate_fw_tft.eds"):
+        assert fw.matches({"eds": eds, "name": "CANdidate FW"}), eds
+    assert not fw.matches({"eds": "candidate_bl.eds", "name": "CANdidate BL"})
+    display = next(g for g in fw.groups if g.title == "Display")
+    assert display.when.holds("0x00000004") and not display.when.holds("0x00000000")
+    assert display.when.holds(None)                         # not read yet: shown
+
+
+def test_the_display_page_and_status_read_as_names(bench):
+    symbols = bench.symbols_for("candidate")
+    assert [symbols.value(n) for n in ("status_page", "text_page")] == [0, 1]
+    assert [symbols.value(n) for n in ("answered", "no_answer", "start_failed")] == [0, 1, 2]
+    for key, table in (("0x2400:01", "eDisplayPage"), ("0x2400:07", "eDisplayStatus")):
+        assert [f.table for f in bench._fields_for(key, "candidate")] == [table]
