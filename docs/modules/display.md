@@ -4,9 +4,9 @@
 on a panel chosen in Kconfig. First panel: an ILI9341 colour TFT on the
 shared SPI bus.
 
-**Status:** in progress (M8 step 3, FW 1.2.0; on the board open) — **Used
-by:** FW, setup `tft` — **Mask bit:** 2 (`MODULE_BIT_DISPLAY`) — **Test
-cases:** TC94xx (Bench session)
+**Status:** in progress (M8 step 3, FW 1.2.1; on the board, brightness
+open) — **Used by:** FW, setup `tft` — **Mask bit:** 2 (`MODULE_BIT_DISPLAY`)
+— **Test cases:** TC94xx (Bench session)
 
 ## Hardware
 
@@ -15,7 +15,7 @@ cases:** TC94xx (Bench session)
 | `CANDIDATE_DISPLAY_ENABLE` | builds the module | n; y in `setups/tft.defaults` |
 | `CANDIDATE_DISPLAY_ILI9341` | panel: ILI9341, 240×320, SPI (the only choice so far); selects `CANDIDATE_BUS_SPI` | y |
 | `CANDIDATE_DISPLAY_LANDSCAPE`, `…_LANDSCAPE_FLIPPED`, `…_PORTRAIT`, `…_PORTRAIT_FLIPPED` | orientation | landscape, 320×240 |
-| `CANDIDATE_DISPLAY_SPI_MHZ` | SPI clock for drawing; the data sheet allows 10 MHz | 10 |
+| `CANDIDATE_DISPLAY_SPI_MHZ` | SPI clock for drawing; the data sheet allows 10 MHz, the Adafruit breakout draws cleanly at 40 MHz on a breadboard (M8) | 40 |
 | `CANDIDATE_DISPLAY_BGR`, `CANDIDATE_DISPLAY_INVERT` | colour order BGR, inverted colours | y, n |
 
 - Pins: the SPI bus and the display pins of the board profile
@@ -35,8 +35,9 @@ cases:** TC94xx (Bench session)
 | RST, Y+, X+, Y−, X−, IM0–IM3, CD | – | the breakout resets the panel at power-on |
 
 - **SPI mode:** close the solder jumpers IM1, IM2 and IM3 on the back
-  (IM = 1110). Open, the panel stays in 8-bit parallel mode: no picture and
-  0x2400:07 = 1. Wires from the pins IM1, IM2, IM3 to 3Vo do the same.
+  (IM = 1110). Open, the panel stays in 8-bit parallel mode and ignores SPI:
+  it stays white, the log says "power mode 0xff" and 0x2400:07 = 1. Wires
+  from the pins IM1, IM2, IM3 to 3Vo do the same.
 - **No SD card in the slot:** it shares CLK, MOSI and MISO with the panel.
 
 ![Wiring of the d1mini32 with the Adafruit 2.4" TFT breakout, seen from its back](../../data/20261015%20ESP32%20MiniBoards%20diymore/Wiring%20ESP32%20Mini%20and%20Adafruit%202.4%20TFT.svg)
@@ -72,14 +73,17 @@ the module. Status 1 also covers "not yet" (the panel is read once, about
   attaches the range check of :01 and :06 and starts the task: priority 2,
   no core affinity. The SPI interrupt runs on core 0.
 - The task resets the panel by command, sets it up and reads its power mode
-  (0x0A) at 4 MHz, the read clock of the data sheet; then it draws at the
-  configured clock: black, display on, backlight by PWM (LEDC timer 0,
-  channel 0, 5 kHz). One DMA buffer of 320 × 8 pixels (5 kB).
+  (0x0A) at 4 MHz, the read clock of the data sheet (the breakout answers
+  0x98); then it draws at the configured clock: black, display on, backlight
+  by PWM (LEDC timer 0, channel 0, 5 kHz). One DMA buffer of 320 × 8 pixels
+  (5 kB).
 - Every 200 ms (at most 5 updates per second) it copies under the OD lock:
   0x2400, 0x2000:05, 0x1003 (count, newest entry), the NMT state; node-ID and
   bitrate come from the hook after each communication reset. It redraws only
-  rows that changed; a page change clears the panel first (about 0.2 s at
-  10 MHz, verify in M8).
+  rows that changed. After a page change it draws every row of the new page
+  over the old one and blanks the strip below the last row, without a clear
+  first. A whole picture takes 54 ms at 40 MHz (FW 1.2.0 with a clear first:
+  223 ms at 10 MHz; both from the log at the start).
 - Status page (scale 2 in landscape, 20 characters): FW version, node-ID,
   bitrate, NMT state, module mask, the newest EMCY code of 0x1003 and the
   number of entries (red unless 0000). Rows of other modules come behind
@@ -88,7 +92,8 @@ the module. Status 1 also covers "not yet" (the panel is read once, about
 - Text page: each line centred and as large as it fits: scale 3 up to 13
   characters, 2 up to 20 (landscape).
 - No EMCY. The free heap after the start is in the log ("display: running,
-  free heap …").
+  free heap …"): about 261 000 bytes in `tft`, all DMA-capable, the largest
+  DMA block 131 072 bytes (M8).
 
 ## Files
 
@@ -102,7 +107,13 @@ the module. Status 1 also covers "not yet" (the panel is read once, about
 ## Acceptance
 
 - [x] The reference FW and the BL keep their images; `tft` builds without
-      warnings (image: 301 360 bytes, 44 kB more than the reference).
-- [ ] On the board ([M8](../milestones/M8-display-motion.md)): status page,
-      text lines, page, brightness, store and restore, status; free heap
-      noted here; heartbeat timing unchanged with the display running.
+      warnings (image: 301 392 bytes in FW 1.2.1, 44 kB more than the
+      reference).
+- [x] On the board ([M8](../milestones/M8-display-motion.md)): status page
+      with its colours, NMT and EMCY rows; text lines, page, the range
+      aborts, store and restore, the switch to the reference FW and back,
+      status 0; free heap noted above.
+- [ ] Brightness (Lite on IO4); status 1 with MISO unplugged.
+- [ ] Heartbeat timing unchanged with the display running: no heartbeat
+      late, but 1001 ms instead of 1000 ms in some starts, a fault of the
+      port ([can-port.md](../can-port.md)).

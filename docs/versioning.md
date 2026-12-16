@@ -57,6 +57,7 @@ Four version numbers, all `major.minor.patch`.
 | M5 done (Bench integration, all system tests green) | 1.0.0 | 1.0.0 | 1.0.0 |
 | M7 steps 1–5 (setups, module mask, CANopen on core 1) | – | 1.0.0 | 1.1.0 |
 | M8 display module, setup `tft` (EDS file version 3) | – | 1.0.0 | 1.2.0 |
+| M8 display drawn at 40 MHz, page change without a clear | – | 1.0.0 | 1.2.1 |
 
 The table is a guide: the rules above decide, and a number is never reused.
 

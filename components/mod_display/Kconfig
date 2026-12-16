@@ -37,10 +37,11 @@ menu "CANdidate module display"
         config CANDIDATE_DISPLAY_SPI_MHZ
             int "SPI clock for drawing, MHz"
             range 1 40
-            default 10
+            default 40
             help
-                The ILI9341 data sheet allows 10 MHz; 20 to 26 MHz usually work. The panel is read once at
-                start at 4 MHz, whatever is set here.
+                The ILI9341 data sheet allows 10 MHz; the Adafruit breakout drew cleanly at 40 MHz on a
+                breadboard (M8). Lower it if the picture shows errors. The panel is read once at start at
+                4 MHz, whatever is set here.
 
         config CANDIDATE_DISPLAY_BGR
             bool "Panel colour order BGR"

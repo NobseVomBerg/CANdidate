@@ -229,14 +229,21 @@ static void text_page(frame_t *f, const snapshot_t *s, const panel_size_t *size)
     }
 }
 
-/* Draws the rows of f that differ from what the panel shows, all of them after a page change (panel cleared) */
-static void draw(const frame_t *f, frame_t *shown, bool all)
+/* Draws the rows of f that differ from what the panel shows. After a page change (all) it draws every row of f over
+ * the old page and blanks the strip below the last one: the rows of a page are contiguous from the top, so no pixel
+ * of the old page stays and the panel needs no clear first. */
+static void draw(const frame_t *f, frame_t *shown, bool all, uint16_t height)
 {
+    uint16_t bottom = 0; /* the first pixel row below the rows of f */
+
     for (int i = 0; i < ROWS_MAX; i++) {
         const row_t *r = &f->rows[i];
         const row_t *old = &shown->rows[i];
         esp_err_t err = ESP_OK;
 
+        if (r->h > 0 && r->y + r->h > bottom) {
+            bottom = (uint16_t)(r->y + r->h);
+        }
         if (!all && memcmp(r, old, sizeof(*r)) == 0) {
             continue;
         }
@@ -249,6 +256,13 @@ static void draw(const frame_t *f, frame_t *shown, bool all)
             ESP_LOGW(TAG, "drawing failed: %s", esp_err_to_name(err));
         }
         memcpy(&shown->rows[i], r, sizeof(*r));
+    }
+    if (all && bottom < height) {
+        const esp_err_t err = panel_draw_text(bottom, (uint16_t)(height - bottom), 0, "", 1, BLACK, BLACK);
+
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "blanking failed: %s", esp_err_to_name(err));
+        }
     }
 }
 
@@ -287,16 +301,9 @@ static void display_task(void *arg)
             } else {
                 status_page(&next, &snap, &size);
             }
-            const bool all = snap.page != page;
-            if (all) {
-                err = panel_fill(BLACK);
-                if (err != ESP_OK) {
-                    ESP_LOGW(TAG, "clearing failed: %s", esp_err_to_name(err));
-                }
-                memset(&shown, 0, sizeof(shown));
-                page = snap.page;
-            }
-            draw(&next, &shown, all);
+            const bool all = snap.page != page; /* a page change: every row, no clear first (draw) */
+            page = snap.page;
+            draw(&next, &shown, all, size.height);
             if (!logged) {
                 logged = true;
                 ESP_LOGI(TAG, "running, free heap %u bytes (DMA-capable %u, largest DMA block %u)",

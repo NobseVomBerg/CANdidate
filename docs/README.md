@@ -34,7 +34,7 @@ recreated from them: read only what the task needs.
 | [M5](milestones/M5-bench-integration.md) | Bench plugin (SWDL), object panels, system tests | done (2026-12-14): plugin 0.4.0, 34 system test cases; the 31 automated ones pass in one report on a real bus |
 | [M6](milestones/M6-template.md) | Store/restore, fault injection, factory data, rollback, CI, README | done; the first module (block F) moved to M7 |
 | [M7](milestones/M7-module-system.md) | Module system (setups, OD per setup, shared buses), first module: temperature and air pressure (BMP085) | in progress: steps 1–5 done (setups, size check, module mask, OD per setup, CANopen on core 1) |
-| [M8](milestones/M8-display-motion.md) | Modules: motion detector, displays, value logger on SD card | in progress: display module with the ILI9341 built (setup `tft`, FW 1.2.0), on the board open |
+| [M8](milestones/M8-display-motion.md) | Modules: motion detector, displays, value logger on SD card | in progress: display module with the ILI9341 on the board (setup `tft`, FW 1.2.1) |
 | [M9](milestones/M9-wifi-ota.md) | Part 1: second FW slot. Part 2: WiFi module, OTA over WiFi, signed images | part 1 done (2026-12-14); part 2 planned |
 
 Set the status to `in progress` / `done` in the same change that does the work.

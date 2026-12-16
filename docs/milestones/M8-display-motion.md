@@ -65,8 +65,8 @@ logger that writes the values of a build to an SD card.
 2. `mod_motion`, setup `motion`, test cases TC93xx (Bench session).
 3. `mod_display` with the ILI9341 first, setup `tft` (the display alone; it
    also proves the setup path); `climate_tft` comes when `mod_climate`
-   exists, the other panels when they are at hand. **Built** (FW 1.2.0); on
-   the board open.
+   exists, the other panels when they are at hand. **Built** (FW 1.2.0), **on
+   the board** (FW 1.2.1, drawn at 40 MHz); brightness open.
 4. `mod_logger` on the SPI bus of step 3, setups `climate_log` and
    `climate_tft_log` (display and card on one bus), test cases TC96xx
    (Bench session).
