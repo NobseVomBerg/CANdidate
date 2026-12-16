@@ -22,13 +22,12 @@ port with its task and locking model is in
   the FW (M7), no affinity in the BL, which keeps its image. The mainline task
   creates the TWAI node in every communication reset, so the TWAI interrupt
   runs on that core too (asserted in `CO_CANmodule_init`).
-- Until FW 1.2.1 and BL 1.0.0 the mainline passes `CO_process` the time
-  since its last call in microseconds (`esp_timer`). CANopenNode restarts the
-  heartbeat timer at its full period when it sends, so when 1000 ticks
-  measure a microsecond less than a second the heartbeat leaves a tick late:
-  1001 ms instead of 1000 ms, in some starts in every period (M8, setup
-  `tft`; the reference FW showed 1000 ms). Fix planned: whole ticks
-  (FW 1.2.2, BL 1.0.1).
+- The mainline passes `CO_process` the time since its last call in whole
+  ticks. CANopenNode restarts the heartbeat timer at its full period when it
+  sends; with microseconds from `esp_timer` (until FW 1.2.1, BL 1.0.0) 1000
+  ticks that measured a microsecond less than a second put the heartbeat a
+  tick late: 1001 ms instead of 1000 ms, in some starts in every period
+  (M8, setup `tft`).
 - Bus-off: the driver starts the recovery at once. The stack is told about
   the bus-off only when the node is active again, because no frame can leave
   before: EMCY 0x8140, then EMCY 0x0000. The communication error switches the

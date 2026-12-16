@@ -114,6 +114,7 @@ the module. Status 1 also covers "not yet" (the panel is read once, about
       aborts, store and restore, the switch to the reference FW and back,
       status 0; free heap noted above.
 - [ ] Brightness (Lite on IO4); status 1 with MISO unplugged.
-- [ ] Heartbeat timing unchanged with the display running: no heartbeat
-      late, but 1001 ms instead of 1000 ms in some starts, a fault of the
-      port ([can-port.md](../can-port.md)).
+- [x] Heartbeat timing unchanged with the display running (FW 1.2.2, the
+      port counts ticks: [can-port.md](../can-port.md)): every interval
+      1000 ms over 120 s, idle and with a page change every 3 s, as with the
+      reference FW (median 999.99 ms, max 1000.18 ms).

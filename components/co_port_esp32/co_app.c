@@ -10,7 +10,6 @@
 
 #include "esp_log.h"
 #include "esp_system.h"
-#include "esp_timer.h"
 
 #include "OD.h"
 #include "co_lss.h"
@@ -103,7 +102,6 @@ static bool comm_reset(uint16_t tx_hold_ms)
 static void mainline_task(void *arg)
 {
     TickType_t wake = xTaskGetTickCount();
-    int64_t last_us = esp_timer_get_time();
     uint16_t tx_hold_ms = 0;
 
     for (;;) {
@@ -116,13 +114,16 @@ static void mainline_task(void *arg)
             vTaskDelete(NULL);
         }
         wake = xTaskGetTickCount();
-        last_us = esp_timer_get_time();
+        TickType_t last = wake;
 
         CO_NMT_reset_cmd_t reset = CO_RESET_NOT;
         while (reset == CO_RESET_NOT) {
-            int64_t now_us = esp_timer_get_time();
-            reset = CO_process(s_co, false, (uint32_t)(now_us - last_us), NULL);
-            last_us = now_us;
+            /* The time since the last call in whole ticks (docs/can-port.md): CANopenNode restarts the heartbeat timer
+             * at its full period when it sends, so a sum of microseconds a little short of the period put the
+             * heartbeat a tick late */
+            TickType_t now = xTaskGetTickCount();
+            reset = CO_process(s_co, false, (uint32_t)(now - last) * (1000000u / configTICK_RATE_HZ), NULL);
+            last = now;
             if (co_lss_take_bitrate_switch(&tx_hold_ms)) {
                 /* LSS "activate bit timing": silence, then a communication reset at the pending bitrate */
                 CO_CANmodule_disable(s_co->CANmodule);
