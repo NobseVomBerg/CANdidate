@@ -17,7 +17,7 @@ from images import make_app_image  # noqa: E402
 from cob_candidate.demo import FW_VERSION  # noqa: E402
 from cob_candidate.download import PRODUCT_BL, PRODUCT_FW  # noqa: E402
 from cob_candidate.image import version_code  # noqa: E402
-from cob_candidate.plugin import CandidatePlugin  # noqa: E402
+from cob_candidate.plugin import SETUPS, CandidatePlugin  # noqa: E402
 from cob_candidate.steps import DownloadStep, WaitAppStep  # noqa: E402
 
 
@@ -292,3 +292,32 @@ def test_the_display_page_and_status_read_as_names(bench):
     assert [symbols.value(n) for n in ("answered", "no_answer", "start_failed")] == [0, 1, 2]
     for key, table in (("0x2400:01", "eDisplayPage"), ("0x2400:07", "eDisplayStatus")):
         assert [f.table for f in bench._fields_for(key, "candidate")] == [table]
+
+
+def test_every_setup_eds_has_a_row_and_every_row_its_file():
+    shipped = {p.name for p in (CandidatePlugin().eds_dirs()[0]).glob("candidate_fw_*.eds")}
+    assert shipped == {f"candidate_fw_{setup}.eds" for setup in SETUPS}
+    rows = {r["file"]: r for r in CandidatePlugin().seed_eds()}
+    for setup, mask in SETUPS.items():
+        row = rows[f"candidate_fw_{setup}.eds"]
+        assert row["ident"] == rows["candidate_fw.eds"]["ident"]
+        assert row["when"] == {"index": "0x2000", "sub": "05", "value": f"0x{mask:08X}"}
+
+
+def test_a_node_gets_its_setups_eds_by_the_module_mask(bench, monkeypatch):
+    """A state row is no device of its own: the demo bus still makes three, and the FW one,
+    answering mask 0 from its EDS, keeps the reference build's row."""
+    assert [d["eds"] for d in bench.devices] == ["candidate_bl.eds", "candidate_bl.eds",
+                                                 "candidate_fw.eds"]
+    from canopen_bench.bus.interface import SdoResult
+
+    fw = "0x0·0x43440001"
+    assert bench._eds_for(3, fw)["file"] == "candidate_fw.eds"
+    read = bench.bus.sdo_read
+
+    def tft(node, index, sub):
+        if (int(index, 16), int(sub, 16)) == (0x2000, 5):      # the bench writes "0x05"
+            return SdoResult(ok=True, value="0x00000004")
+        return read(node, index, sub)
+    monkeypatch.setattr(bench.bus, "sdo_read", tft)
+    assert bench._eds_for(3, fw)["file"] == "candidate_fw_tft.eds"

@@ -24,7 +24,7 @@ list of the bootloader, whose EDS has a domain object without a default, can be 
 
 | Part | Where | What |
 |---|---|---|
-| EDS rows | `plugin.py` `seed_eds` | FW and BL, one identity each, no `when` |
+| EDS rows | `plugin.py` `seed_eds` | FW and BL, one identity each; a row per FW setup (`SETUPS`: tft) with the FW's identity and a `when` on the module mask 0x2000:05, chosen where the mask is exactly the setup's |
 | EDS files | `cob_candidate/eds/` | generated from the `.xdd` files by `tools/od_export.py`; not edited by hand |
 | Object panels | `cob_candidate/panels/` | LED, device info with the module mask, program, store / restore, fault injection; a display box where bit 2 of the module mask is set (the lines read only: the bench writes no characters yet). One FW panel for every setup (`candidate_fw*.eds`). BL: flash status |
 | Named values | `cob_candidate/symbols/candidate.h`, `plugin.py` `object_fields` | program control stop / start / reset / clear, store "save", restore "load", display page and status: the panels offer them in a dropdown. No flows: the bench lists flow buttons in its addressing box |

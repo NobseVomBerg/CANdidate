@@ -1,5 +1,6 @@
 """Facts that live in more than one file."""
 
+import ast
 import re
 from pathlib import Path
 
@@ -227,3 +228,22 @@ def test_module_mask_bits_are_the_module_table():
     header = (REPO / "firmware" / "main" / "modules.h").read_text(encoding="utf-8")
     for name, bit in re.findall(r"^#define MODULE_BIT_(\w+) \(1UL << (\d+)\)", header, re.M):
         assert table.get(name.lower()) == int(bit), f"MODULE_BIT_{name}: bit {bit}, module table {table.get(name.lower())}"
+
+
+def test_plugin_setup_masks_are_the_modules_of_each_setup():
+    # The plugin picks the EDS of a setup by its module mask (SETUPS in plugin.py): the OR of MODULE_BIT_<MOD>
+    # (firmware/main/modules.h) over the modules of the setup's OD (OD_MOD_<MOD> in its od_layout.h)
+    tree = ast.parse((PACKAGE / "plugin.py").read_text(encoding="utf-8"))
+    plugin_setups = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+                         and any(getattr(target, "id", None) == "SETUPS" for target in node.targets))
+    header = (REPO / "firmware" / "main" / "modules.h").read_text(encoding="utf-8")
+    bits = {m.lower(): int(n) for m, n in re.findall(r"^#define MODULE_BIT_(\w+) \(1UL << (\d+)\)", header, re.M)}
+    expected = {}
+    for setup in SETUPS:
+        layout = (REPO / "setups" / setup / "od" / "od_layout.h").read_text(encoding="utf-8")
+        mask = 0
+        for module in re.findall(r"^#define OD_MOD_(\w+) 1$", layout, re.M):
+            assert module.lower() in bits, f"MODULE_BIT_{module} is missing in firmware/main/modules.h"
+            mask |= 1 << bits[module.lower()]
+        expected[setup] = mask
+    assert plugin_setups == expected, "SETUPS in bench/plugin/cob_candidate/plugin.py does not match the setups"

@@ -10,18 +10,30 @@ from .image import FW_PROJECT, MAX_SIZE, read_image
 
 HERE = Path(__file__).resolve().parent
 
+#: The FW's setups (setups/<name>.defaults): builds with modules, each with its own EDS
+#: (eds/candidate_fw_<setup>.eds, written by tools/od_export.py) and its module mask in
+#: 0x2000:05 (docs/modules/README.md). Same identity as the reference build.
+SETUPS = {"tft": 0x00000004}
+
 
 class CandidatePlugin(BenchPlugin):
     name = "candidate"
 
     def seed_eds(self) -> list[dict]:
-        # Two identities, no "when": the bootloader answers under a product code of its own,
-        # and the bench reads the identity again after every boot-up.
+        # Two identities: the bootloader answers under a product code of its own, and the
+        # bench reads the identity again after every boot-up. A setup answers with the FW's
+        # identity, so its row has a "when": the bench reads the module mask and takes the
+        # setup's row where the mask is exactly the setup's, the reference build's row
+        # otherwise (and where 0x2000:05 does not answer: a FW before 1.1.0).
         return [
             {"file": "candidate_fw.eds", "dev": "CANdidate FW", "ident": "0x0·0x43440001",
              "code": "CFW", "enabled": True},
             {"file": "candidate_bl.eds", "dev": "CANdidate BL", "ident": "0x0·0x43440002",
              "code": "CBL", "enabled": True},
+            *({"file": f"candidate_fw_{setup}.eds", "dev": f"CANdidate FW {setup}",
+               "ident": "0x0·0x43440001", "code": f"C{setup[:2].upper()}", "enabled": True,
+               "when": {"index": "0x2000", "sub": "05", "value": f"0x{mask:08X}"}}
+              for setup, mask in SETUPS.items()),
         ]
 
     def eds_dirs(self) -> list[Path]:
