@@ -29,6 +29,7 @@
 | Program download: good and bad images, stop | TC9101–9107 | M4, M5, M9 | demo mode except 9105 and 9107 |
 | Store / restore | TC9150–9152 | M6 | bus, only at node-ID 0x10 and 500 kbit/s |
 | Fault injection | TC9160–9164 | M6 | bus |
+| Display module: objects, page, lines as text, brightness, store / restore, by eye | TC9401–9407 | M8 | a build with the module (skipped elsewhere); 9401–9404 also in the plugin's tests on the demo bus; 9405 bus, only at node-ID 0x10 and 500 kbit/s; 9406, 9407 need an operator |
 
 The cases are files in `bench/plugin/cob_candidate/testcases/`. Each starts
 and ends with the FW running at node-ID 0x10, LED off, heartbeat 1000 ms,

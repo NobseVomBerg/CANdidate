@@ -1,0 +1,29 @@
+id: "9403"
+name: "Display lines"
+desc: "Each of the four lines 0x2400:02 to :05 takes a text and reads it back: short, the full 20 characters, a shorter one over a longer one, and filled up to 20 bytes with zeros. 21 characters are refused with 0x06070012 and the line stays. Leaves the lines empty. Skipped on a build without the display module."
+dut: selected
+preconditions:
+  - sdo_read: {index: "0x2000", sub: "0x05", mask: "0x00000004", expect: "0x00000004", note: "module bit 2: display"}
+steps:
+  - sdo_write: {index: "0x2400", sub: "0x02", text: "Hello"}
+  - sdo_write: {index: "0x2400", sub: "0x03", text: "line two"}
+  - sdo_write: {index: "0x2400", sub: "0x04", text: "3"}
+  - sdo_write: {index: "0x2400", sub: "0x05", text: "the fourth & last"}
+  - sdo_read: {index: "0x2400", sub: "0x02", expect: "Hello"}
+  - sdo_read: {index: "0x2400", sub: "0x03", expect: "line two"}
+  - sdo_read: {index: "0x2400", sub: "0x04", expect: "3"}
+  - sdo_read: {index: "0x2400", sub: "0x05", expect: "the fourth & last"}
+  - sdo_write: {index: "0x2400", sub: "0x02", text: "12345678901234567890", note: "20 characters: the whole line"}
+  - sdo_read: {index: "0x2400", sub: "0x02", expect: "12345678901234567890"}
+  - sdo_write: {index: "0x2400", sub: "0x02", text: "123456789012345678901", expect_abort: "0x06070012", note: "21 characters"}
+  - sdo_read: {index: "0x2400", sub: "0x02", expect: "12345678901234567890"}
+  - sdo_write: {index: "0x2400", sub: "0x02", text: "short", note: "a shorter text over a longer one"}
+  - sdo_read: {index: "0x2400", sub: "0x02", expect: "short"}
+  - sdo_write: {index: "0x2400", sub: "0x02", text: "filled", size: 20, note: "the whole object, filled up with zeros"}
+  - sdo_read: {index: "0x2400", sub: "0x02", expect: "filled"}
+  - sdo_write: {index: "0x2400", sub: "0x02", text: ""}
+  - sdo_write: {index: "0x2400", sub: "0x03", text: ""}
+  - sdo_write: {index: "0x2400", sub: "0x04", text: ""}
+  - sdo_write: {index: "0x2400", sub: "0x05", text: ""}
+  - sdo_read: {index: "0x2400", sub: "0x02", expect: ""}
+  - sdo_read: {index: "0x2400", sub: "0x05", expect: ""}

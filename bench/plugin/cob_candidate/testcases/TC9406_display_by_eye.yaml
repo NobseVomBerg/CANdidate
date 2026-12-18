@@ -1,0 +1,22 @@
+id: "9406"
+name: "Display by eye"
+desc: "The operator looks at the display: the status page with its colours, the EMCY row turning red with an injected code, and the text page with centred lines, a 20-character line smaller than the others. Leaves the status page, empty lines and no injected fault. Needs an operator. Skipped on a build without the display module."
+dut: selected
+preconditions:
+  - sdo_read: {index: "0x2000", sub: "0x05", mask: "0x00000004", expect: "0x00000004", note: "module bit 2: display"}
+steps:
+  - sdo_write: {index: "0x2400", sub: "0x01", value: 0, size: 1}
+  - ask: "Does the display show the status page: the heading 'CANdidate FW' with the version in turquoise, and below it in white the rows Node-ID, Bitrate, NMT and Modules?"
+  - sdo_write: {index: "0x2100", sub: "0x01", value: "0x1234", size: 2}
+  - ask: "Does the EMCY row show the code 1234 now, in red?"
+  - sdo_write: {index: "0x2100", sub: "0x01", value: 0, size: 2}
+  - sdo_write: {index: "0x2400", sub: "0x02", text: "Hello"}
+  - sdo_write: {index: "0x2400", sub: "0x03", text: "12345678901234567890"}
+  - sdo_write: {index: "0x2400", sub: "0x04", text: "CANdidate"}
+  - sdo_write: {index: "0x2400", sub: "0x05", text: ""}
+  - sdo_write: {index: "0x2400", sub: "0x01", value: 1, size: 1}
+  - ask: "Does the display show three lines of text, each centred: 'Hello' and 'CANdidate' large, the 20 digits between them smaller?"
+  - sdo_write: {index: "0x2400", sub: "0x01", value: 0, size: 1}
+  - sdo_write: {index: "0x2400", sub: "0x02", text: ""}
+  - sdo_write: {index: "0x2400", sub: "0x03", text: ""}
+  - sdo_write: {index: "0x2400", sub: "0x04", text: ""}

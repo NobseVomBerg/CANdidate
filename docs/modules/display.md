@@ -6,7 +6,7 @@ shared SPI bus.
 
 **Status:** in progress (M8 step 3, FW 1.2.1; on the board, brightness
 open) — **Used by:** FW, setup `tft` — **Mask bit:** 2 (`MODULE_BIT_DISPLAY`)
-— **Test cases:** TC94xx (Bench session)
+— **Test cases:** TC9401–9407 ([bench/README.md](../../bench/README.md))
 
 ## Hardware
 

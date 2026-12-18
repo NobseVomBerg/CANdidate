@@ -10,6 +10,11 @@ from the EDS the device was made from.
 The node has two FW slots, as on the board: a download goes into the slot that does not hold
 the installed FW, so a download that fails after the header leaves that FW, which still starts.
 
+A device made from a setup's EDS (candidate_fw_<setup>.eds) is that build: its module mask is
+the setup's, and the display refuses what the FW refuses (a page above 1, a brightness above
+100, a line of more than 20 bytes). The demo bus makes no such device by itself, because a
+setup's row is chosen by the mask; the tests make one.
+
 Not simulated: the time things take, a client abort halfway through (the demo bus hands the
 image over in one piece) and a FW that does not confirm itself, so no rollback either.
 """
@@ -30,11 +35,17 @@ BL_VERSION = "1.0.1"
 
 #: objects only the bootloader has (docs/object-dictionary.md). The FW has everything past
 #: device info besides — fault injection, the LED, the modules of a setup — and the module
-#: mask 0x2000:05; the bootloader has 0x2000:01 to :04 and nothing above. The module mask
-#: itself is left to the EDS the device was made from: the FW sets it from its build, and a
-#: setup's EDS is that build.
+#: mask 0x2000:05; the bootloader has 0x2000:01 to :04 and nothing above. The FW sets the
+#: mask from its build, and a setup's EDS is that build: the mask is answered by the file
+#: the device was made from.
 _BL_ONLY = {0x1F50, 0x1F57}
 _FW_FROM = 0x2100
+
+#: the display module (docs/modules/display.md): 0x2400, what its sub-indexes take at most
+_DISPLAY = 0x2400
+_DISPLAY_MAX = {1: 1, 6: 100}        # page, brightness
+_DISPLAY_LINES = range(2, 6)
+_LINE_LEN = 20
 
 _NO_OBJECT = "0x06020000 object does not exist"
 _NO_SUB = "0x06090011 sub-index does not exist"
@@ -42,6 +53,8 @@ _DEVICE_STATE = "0x08000022 data cannot be transferred or stored because of the 
 _BAD_IMAGE = "0x08000020 data cannot be transferred or stored"
 _FLASH_FAILED = "0x06060000 access failed due to a hardware error"
 _INVALID = "0x06090030 value range of parameter exceeded"
+_TOO_HIGH = "0x06090031 value of parameter written too high"
+_TOO_LONG = "0x06070012 data type does not match, length of service parameter too high"
 
 
 @dataclass
@@ -61,6 +74,13 @@ def _ok(value: str) -> SdoResult:
 
 def _no(abort: str) -> SdoResult:
     return SdoResult(ok=False, abort=abort)
+
+
+def module_mask(file: str) -> int:
+    """The module mask of the build an EDS file belongs to: a setup's for
+    candidate_fw_<setup>.eds, 0 for the reference build."""
+    from .plugin import SETUPS
+    return SETUPS.get(file.removeprefix("candidate_fw_").removesuffix(".eds"), 0)
 
 
 def _ident(text: str) -> tuple[int, int] | None:
@@ -133,6 +153,7 @@ class CandidateDemo(DemoHook):
             (0x2000, 2): f"0x{version_code(BL_VERSION):08X}",
             (0x2000, 3): f"0x{version_code(n.fw_version) if n.fw_valid else 0:08X}",
             (0x2000, 4): "0x01" if fw else "0x02",
+            (0x2000, 5): f"0x{module_mask(n.file):08X}",
             (0x6200, 1): f"0x{n.led:02X}",
         }
         value = answers.get((idx, s))
@@ -148,6 +169,13 @@ class CandidateDemo(DemoHook):
         if (idx, s) == (0x6200, 1):
             n.led = int(value, 16) & 0x01
             return _ok(value)
+        if idx == _DISPLAY:
+            # what the FW checks; a value that passes is stored by the demo bus
+            if s in _DISPLAY_MAX and int(value, 16) > _DISPLAY_MAX[s]:
+                return _no(_TOO_HIGH)
+            if s in _DISPLAY_LINES and len(value.removeprefix("0x")) > 2 * _LINE_LEN:
+                return _no(_TOO_LONG)
+            return None
         if (idx, s) != (0x1F51, 1):
             return None
         command = int(value, 16)

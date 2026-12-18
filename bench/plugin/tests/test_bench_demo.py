@@ -97,14 +97,14 @@ def test_the_firmware_folder_lists_a_candidate_fw_image_and_nothing_else(bench, 
 
 
 def test_the_test_cases_and_panels_load(bench):
-    loaded = {tid: tc for tid, tc in bench.testcases.items() if tid.startswith("91")} \
+    loaded = {tid: tc for tid, tc in bench.testcases.items() if tid.startswith(("91", "94"))} \
         if getattr(bench, "testcases", None) else {}
     if not loaded:
         bench._load_testcases(log=False)
-        loaded = {tid: tc for tid, tc in bench.testcases.items() if tid.startswith("91")}
+        loaded = {tid: tc for tid, tc in bench.testcases.items() if tid.startswith(("91", "94"))}
     shipped = sorted(f.name.split("_")[0][2:] for f in
                      (CandidatePlugin().testcase_dirs()[0]).glob("TC*.yaml"))
-    assert sorted(loaded) == shipped and len(shipped) == 34
+    assert sorted(loaded) == shipped and len(shipped) == 41
     assert all(tc.error is None for tc in loaded.values()), {t: c.error for t, c in loaded.items()}
     panels = load_panels(CandidatePlugin().object_panels())
     assert sorted(p.name for p in panels) == ["CANdidate BL", "CANdidate FW"]
@@ -284,6 +284,8 @@ def test_the_fw_panel_takes_every_setup_and_shows_the_display_where_the_build_ha
     display = next(g for g in fw.groups if g.title == "Display")
     assert display.when.holds("0x00000004") and not display.when.holds("0x00000000")
     assert display.when.holds(None)                         # not read yet: shown
+    # page, the four lines and the brightness can be written, the status not
+    assert [f.rw for f in display.fields] == [True] * 6 + [False]
 
 
 def test_the_display_page_and_status_read_as_names(bench):
@@ -321,3 +323,67 @@ def test_a_node_gets_its_setups_eds_by_the_module_mask(bench, monkeypatch):
         return read(node, index, sub)
     monkeypatch.setattr(bench.bus, "sdo_read", tft)
     assert bench._eds_for(3, fw)["file"] == "candidate_fw_tft.eds"
+
+
+# -- the display module (TC94xx) --------------------------------------------
+
+DISPLAY_CASES = ("9401", "9402", "9403", "9404", "9405", "9406", "9407")
+
+
+@pytest.fixture
+def tft(bench):
+    """Node 3 as a build of setup tft. The demo bus makes no such device by itself: a setup's
+    row is chosen by the module mask and is no demo device of its own. Made from the setup's
+    EDS, the simulated FW answers that setup's mask and the bench gives the node that row."""
+    row = next(e for e in bench.db.eds_list() if e["file"] == "candidate_fw_tft.eds")
+    bench.bus._devices[3]["entry"] = row
+    assert bench.bus.sdo_read(3, "0x2000", "05").value == f"0x{SETUPS['tft']:08X}"
+    assert bench._eds_for(3, "0x0·0x43440001")["file"] == "candidate_fw_tft.eds"
+    _dev(bench, 3)["eds"] = "candidate_fw_tft.eds"
+    for d in bench.devices:
+        d["sel"] = d["node"] == 3
+    return bench
+
+
+def _verdicts(bench, ids):
+    bench._load_testcases(log=False)
+    return {tid: asyncio.run(bench._exec_case(tid))[0] for tid in ids}
+
+
+def test_the_display_cases_pass_on_a_build_with_the_display(tft):
+    """Without the two that need an operator and the one that needs a node that stores."""
+    assert _verdicts(tft, ("9401", "9402", "9403", "9404")) == {
+        "9401": "PASS", "9402": "PASS", "9403": "PASS", "9404": "PASS"}
+    # each case cleans up after itself
+    for sub, left in (("01", "0x00"), ("02", "0x00"), ("05", "0x00"), ("06", "0x64")):
+        assert tft.bus.sdo_read(3, "0x2400", sub).value == left, sub
+
+
+def test_the_display_cases_are_skipped_on_a_build_without_it_and_in_the_bootloader(bench):
+    for node in (3, 1):                         # the reference FW, a bootloader
+        for d in bench.devices:
+            d["sel"] = d["node"] == node
+        assert set(_verdicts(bench, DISPLAY_CASES).values()) == {"SKIP"}, node
+
+
+def test_the_simulated_display_refuses_what_the_fw_refuses(tft):
+    write = tft.bus.sdo_write
+    for sub, value in (("01", "0x02"), ("06", "0x65")):
+        res = write(3, "0x2400", sub, value)
+        assert not res.ok and res.abort.startswith("0x06090031"), (sub, res)
+    twenty = "0x" + "41" * 20
+    assert write(3, "0x2400", "02", twenty).ok
+    res = write(3, "0x2400", "02", twenty + "41")
+    assert not res.ok and res.abort.startswith("0x06070012"), res
+    assert tft.bus.sdo_read(3, "0x2400", "02").value == twenty
+
+
+def test_a_line_typed_into_the_panel_reaches_the_node_as_its_characters(tft):
+    tft.dispatch("obj_view", {"view": "panel"})
+    tft.dispatch("panel_set", {"idx": "0x2400", "sub": "02", "val": "Hello"})
+    tft.dispatch("obj_write", {"idx": "0x2400", "sub": "02"})
+    assert tft.bus.sdo_read(3, "0x2400", "02").value == "0x6F6C6C6548"
+    panel = tft.snapshot()["objects"]["panel"]
+    lines = {f["label"]: f["val"] for g in panel["groups"] if g["title"] == "Display"
+             for f in g["fields"]}
+    assert lines["Line 1"] == "Hello"

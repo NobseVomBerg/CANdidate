@@ -1,0 +1,13 @@
+id: "9402"
+name: "Display page"
+desc: "The page 0x2400:01 takes 1 (text page) and 0 (status page) and reads them back; 2 is refused with 0x06090031 and the page stays. Skipped on a build without the display module."
+dut: selected
+preconditions:
+  - sdo_read: {index: "0x2000", sub: "0x05", mask: "0x00000004", expect: "0x00000004", note: "module bit 2: display"}
+steps:
+  - sdo_write: {index: "0x2400", sub: "0x01", value: 1, size: 1}
+  - sdo_read: {index: "0x2400", sub: "0x01", expect: 1}
+  - sdo_write: {index: "0x2400", sub: "0x01", value: 2, size: 1, expect_abort: "0x06090031"}
+  - sdo_read: {index: "0x2400", sub: "0x01", expect: 1}
+  - sdo_write: {index: "0x2400", sub: "0x01", value: 0, size: 1}
+  - sdo_read: {index: "0x2400", sub: "0x01", expect: 0}

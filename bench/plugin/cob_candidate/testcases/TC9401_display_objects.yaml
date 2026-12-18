@@ -1,0 +1,11 @@
+id: "9401"
+name: "Display objects"
+desc: "A build with the display module has 0x2400 with seven sub-indexes, the panel answered at the start (status 0), and the status cannot be written. Skipped on a build without the module."
+dut: selected
+preconditions:
+  - sdo_read: {index: "0x2000", sub: "0x05", mask: "0x00000004", expect: "0x00000004", note: "module bit 2: display"}
+steps:
+  - sdo_read: {index: "0x2400", sub: "0x00", expect: 7}
+  - sdo_read: {index: "0x2400", sub: "0x07", expect: 0, note: "0 = the panel answered at the start"}
+  - sdo_write: {index: "0x2400", sub: "0x07", value: 0, size: 1, expect_abort: "0x06010002"}
+  - sdo_read: {index: "0x2400", sub: "0x08", expect_abort: "0x06090011"}

@@ -26,19 +26,19 @@ groups:
       - {label: Store parameters, obj: "0x1010:01", widget: enum, rw: true}
       - {label: "Restore defaults (from the next reset)", obj: "0x1011:01", widget: enum, rw: true}
 
-  # module bit 2 (docs/modules/display.md); the lines are text, read here only: the bench
-  # writes numbers into an object, not characters. Folded at first: a page-wide read decides
-  # the boxes before the module mask has answered, and on a build without the display an open
-  # box would fill the log with aborts the first time
+  # module bit 2 (docs/modules/display.md); the lines are text: what is typed is written as
+  # its characters, as long as it is, and 21 of them the node refuses. Folded at first: a
+  # page-wide read decides the boxes before the module mask has answered, and on a build
+  # without the display an open box would fill the log with aborts the first time
   - title: Display
     when: {obj: "0x2000:05", bit: 2}
     collapsed: true
     fields:
       - {label: Page,       obj: "0x2400:01", widget: enum, rw: true}
-      - {label: Line 1,     obj: "0x2400:02"}
-      - {label: Line 2,     obj: "0x2400:03"}
-      - {label: Line 3,     obj: "0x2400:04"}
-      - {label: Line 4,     obj: "0x2400:05"}
+      - {label: Line 1,     obj: "0x2400:02", rw: true}
+      - {label: Line 2,     obj: "0x2400:03", rw: true}
+      - {label: Line 3,     obj: "0x2400:04", rw: true}
+      - {label: Line 4,     obj: "0x2400:05", rw: true}
       - {label: Brightness, obj: "0x2400:06", unit: "%", rw: true}
       - {label: Status,     obj: "0x2400:07", widget: enum}
 

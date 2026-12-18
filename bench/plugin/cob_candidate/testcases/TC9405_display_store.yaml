@@ -1,0 +1,30 @@
+id: "9405"
+name: "Display settings across a restart"
+desc: "Page, a line and the brightness saved with 'save' (0x1010) are back after a reset; 'load' (0x1011) and a reset bring the defaults: status page, empty line, 100 %. Runs only at node-ID 0x10 and 500 kbit/s, because load also clears the node-ID and the bitrate. Real bus only. Skipped on a build without the display module."
+dut: selected
+preconditions:
+  - sdo_read: {index: "0x2000", sub: "0x05", mask: "0x00000004", expect: "0x00000004", note: "module bit 2: display"}
+steps:
+  - mov: {to: R1, value: "0x700"}
+  - add: {to: R1, value: $node}
+  - jump_ne: {a: $node, b: 16, to: not_here}   # load clears the node-ID and the bitrate
+  - sdo_write: {index: "0x2400", sub: "0x01", value: 1, size: 1}
+  - sdo_write: {index: "0x2400", sub: "0x02", text: "stored"}
+  - sdo_write: {index: "0x2400", sub: "0x06", value: 30, size: 1}
+  - sdo_write: {index: "0x1010", sub: "0x01", value: "0x65766173"}   # "save"
+  - nmt: reset
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - sdo_read: {index: "0x2400", sub: "0x01", expect: 1}
+  - sdo_read: {index: "0x2400", sub: "0x02", expect: "stored"}
+  - sdo_read: {index: "0x2400", sub: "0x06", expect: 30}
+  - sdo_write: {index: "0x1011", sub: "0x01", value: "0x64616F6C"}   # "load": clean-up and second half
+  - nmt: reset
+  - wait_for: {cob: R1, data: "00", timeout: 2}
+  - sdo_read: {index: "0x2400", sub: "0x01", expect: 0}
+  - sdo_read: {index: "0x2400", sub: "0x02", expect: ""}
+  - sdo_read: {index: "0x2400", sub: "0x06", expect: 100}
+  - wait: {s: 1, note: "the panel is asked about 0.3 s after the start"}
+  - sdo_read: {index: "0x2400", sub: "0x07", expect: 0, note: "the panel answered again after the restart"}
+  - end:
+  - label: not_here
+  - skip: "runs only at node-ID 0x10 and 500 kbit/s: load also clears the node-ID and the bitrate"
